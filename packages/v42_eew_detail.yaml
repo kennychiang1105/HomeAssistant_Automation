@@ -1,6 +1,7 @@
 # ─────────────────────────────────────────────────────────────
 # 地震預警截圖與震央詳情 (V4.2.3，SOP-24)
 # 更新紀錄（統一格式）：
+# - V4.2.4（2026-12-02）：eew_line_min_level 預設 3→2：12-02 20:03 預估 2 級的地震，LINE 只收到預警卡、沒有截圖卡（門檻 3 級擋掉）；輕微有感的地震也要附截圖。
 # - V4.2.3：多來源去重（SOP-24）：地牛、TREM、氣象署 PWS 等任何來源都呼叫 script.eq99（帶 source 欄位），eq99 一開頭用
 #             eew_last_event／eew_last_info 判斷「是不是同一場」：合併時間（eew_dedupe_window_sec，預設 150 秒）內最快到的先處理，
 #             後到的只記一筆「慢了幾秒」就略過，除非預估震度比第一個高 2 級以上（升級才重新警報）。
@@ -23,10 +24,10 @@ input_number:
     min: 1
     max: 7
     step: 1
-    initial: 3
+    initial: 2
     mode: box
     unit_of_measurement: 級
-    icon: mdi:numeric-3-box-outline
+    icon: mdi:numeric-2-box-outline
   eew_dedupe_window_sec:
     name: 地震預警｜同一場地震的合併時間（秒）
     min: 30
