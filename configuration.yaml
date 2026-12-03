@@ -563,8 +563,7 @@ notify:                      #若已有設定其他notify組件則不須輸入�
     access_token: !secret line_bot_access_token
   
   
-lovelace:
-  mode: storage #use ui-lovelace.yaml
+lovelace:  # 2026.12 起移除 mode 選項（預設就是 storage）
   resources: #hacs
     - url: /hacsfiles/button-card/button-card.js
       type: module
