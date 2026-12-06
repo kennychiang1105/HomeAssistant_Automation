@@ -1,7 +1,13 @@
 # ─────────────────────────────────────────────────────────────
-# 08-7B二樓夜間防下樓AI (V4.3.12)
-# 相容版本：Helpers V4.3.11（packages/v43_anti_down.yaml）
+# 08-7B二樓夜間防下樓AI (V4.3.14)
+# 相容版本：Helpers V4.3.13（packages/v43_anti_down.yaml）
 # 更新紀錄（統一格式）：
+# - V4.3.14（2026-12-06，V4.5）：先確認是誰再執行。時間窗內有人開燈（非手動模式）先不關，交給 script.anti_down_identify 最多等 anti_down_identify_delay_sec（預設 60）秒：
+#   認出家人（Iris 以外）就不關；Iris 手機已在二樓或時間到都沒認出就當作 Iris，收到 anti_down_identify_done 事件才關燈＋廣播（並登記家人 WiFi 晚到補開）。
+#   當作 Iris 之後 anti_down_iris_hold_min（預設 10）分鐘內再開燈直接關，不再等。時間窗開始、手動開啟、HA 重啟的掃除照舊立刻關。
+# - V4.3.13（2026-12-06，V4.5）：家人 WiFi 晚到補開。家人寬限期靠手機換到二樓 WiFi AP 才知道人下來了（中位數 32 秒、最慢 6.5 分），這段期間家人開的燈會被關掉。
+#   時間窗內（非手動模式）有人開燈被關掉後，把關掉的燈／開關／電風扇交給 script.anti_down_family_restore：最後一次關燈後 anti_down_family_restore_min（預設 7）分鐘內
+#   家人（Iris 以外）出現或 Kenny 頂樓下樓就補開（電視不補開）。Iris 一開燈仍立刻關掉，不延遲。
 # - V4.3.12（2026-12-06，V4.5）：執行警告廣播時，廚房燈持續閃爍直到廣播流程結束（改呼叫 script.anti_down_announce_blink，仍是非阻塞），結束後廚房燈關閉。
 #   閃爍期間廚房燈被閃爍腳本打開不算有人開燈（觸發當下就排除，不排隊）；同一時間有人開其他燈照常關掉，但不去關正在閃的廚房燈。
 # - V4.3.11（2026-12-06，V4.5）：新增「手動開啟（直到關閉）」input_boolean.anti_down_manual：開啟後不看時間窗（時間、晚安情境、熟睡鎖、二樓人員、今晚解除、家人寬限期），
@@ -14,14 +20,14 @@
 #   電視只用網路指令（remote.turn_off）關機待機，絕不送紅外線；09C 喚醒中（tv_ir_power 開或 09C 執行中）不處理電視。
 #   100A、08-8A 在時間窗內不啟動，避免被誤判成早安／到家，或和本自動化互搶。HA 重啟後 90 秒重新掃描（SOP-20）。
 # ─────────────────────────────────────────────────────────────
-- alias: 08-7B二樓夜間防下樓AI (V4.3.12)
+- alias: 08-7B二樓夜間防下樓AI (V4.3.14)
   id: ai_08_7b_anti_down
-  description: 夜間睡覺時間窗內（二樓只有 Iris 或沒人），或「手動開啟（直到關閉）」開著時，客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇一打開就立刻關掉並廣播提醒
+  description: 夜間睡覺時間窗內（二樓只有 Iris 或沒人）客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇被打開時，先等最多 anti_down_identify_delay_sec 秒確認是誰，沒認出家人就當作 Iris 關掉並廣播（之後家人出現再補開）；「手動開啟（直到關閉）」開著時一打開就立刻關
   mode: queued
   max: 20
   max_exceeded: silent
   variables:
-    automation_version: "V4.3.12"
+    automation_version: "V4.3.14"
     light_ids:
       - light.yeelink_color5_4181_light
       - light.yeelink_color5_106d_light
@@ -86,6 +92,10 @@
     - id: ha_start
       trigger: homeassistant
       event: start
+    - id: judged
+      alias: "[延遲確認] 沒認出家人，當作 Iris 執行"
+      trigger: event
+      event_type: anti_down_identify_done
   conditions:
     # V4.3.12：廣播閃爍中，廚房燈被閃爍腳本打開不算有人開燈（觸發當下就排除，避免每秒排隊一次）
     - condition: template
@@ -111,6 +121,20 @@
         {{ (is_state('binary_sensor.anti_down_window', 'on') or manual_mode)
            and is_state('input_boolean.mood_alert_active', 'off')
            and is_state('input_boolean.noise_warning', 'off') }}
+    # V4.3.14：時間窗內有人開燈先確認是誰（script.anti_down_identify，非阻塞）；已經當作 Iris 的持續時間內、手動模式、等待秒數 0 就照舊立刻關
+    - variables:
+        iris_hold: >-
+          {{ (as_timestamp(now()) - as_timestamp(states('input_datetime.anti_down_iris_judged_at'), 0))
+             < (states('input_number.anti_down_iris_hold_min') | float(10)) * 60 }}
+    - if: >-
+        {{ trigger.id == 'dev_on' and not manual_mode and not iris_hold
+           and (states('input_number.anti_down_identify_delay_sec') | int(0)) > 0 }}
+      then:
+        - action: script.turn_on
+          target:
+            entity_id: script.anti_down_identify
+          continue_on_error: true
+        - stop: "先確認是誰"
     - variables:
         tv_busy: >-
           {{ is_state('input_boolean.tv_ir_power', 'on')
@@ -179,6 +203,29 @@
         name: 二樓夜間防下樓
         message: "{{ now().strftime('%H:%M:%S') }} 夜間睡覺時間，立即關閉 {{ first_on | length }} 個項目（{{ first_on | join('、') }}）"
       continue_on_error: true
+    # V4.3.14：當作 Iris 的持續時間從最後一次關燈重新計時（確認後才關、或持續時間內再開燈被關）
+    - if: "{{ trigger.id in ['dev_on', 'judged'] and not manual_mode and is_state('binary_sensor.anti_down_window', 'on') }}"
+      then:
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.anti_down_iris_judged_at
+          data:
+            datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+          continue_on_error: true
+    # V4.3.13：家人 WiFi 晚到補開（非阻塞）。只處理時間窗內有人開燈（不含時間窗開始／手動開啟時的掃除）；電視不補開
+    - if: >-
+        {{ trigger.id in ['dev_on', 'judged'] and not manual_mode
+           and is_state('binary_sensor.anti_down_window', 'on')
+           and (states('input_number.anti_down_family_restore_min') | float(0)) > 0
+           and (first_on | reject('eq', tv_media) | list | length) > 0 }}
+      then:
+        - action: script.turn_on
+          target:
+            entity_id: script.anti_down_family_restore
+          data:
+            variables:
+              ids: "{{ first_on | reject('eq', tv_media) | list }}"
+          continue_on_error: true
     # 廣播（客廳 HomePod、一般音量、非阻塞，避免排隊拖慢下一次關燈）；V4.3.12：廣播期間廚房燈持續閃爍，廣播流程結束才停（anti_down_announce_blink）
     - if: >-
         {{ is_state('input_boolean.anti_down_announce_enable', 'on')

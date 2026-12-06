@@ -1,6 +1,16 @@
 # ─────────────────────────────────────────────────────────────
-# 二樓夜間防下樓＋噪音警告 (V4.3.11)
+# 二樓夜間防下樓＋噪音警告 (V4.3.13)
 # 更新紀錄（統一格式）：
+# - V4.3.13（2026-12-06，V4.5）：新增「延遲確認是誰」script.anti_down_identify：時間窗內有人開燈先不關，最多等 anti_down_identify_delay_sec（預設 60）秒，
+#   期間家人（Iris 以外）被認出（時間窗變 off）就不關；Iris 手機已連到二樓 AP 就馬上當作 Iris；時間到都沒認出也當作 Iris → 發 anti_down_identify_done 事件由 08-7B 關燈＋廣播。
+#   當作 Iris 之後 anti_down_iris_hold_min（預設 10）分鐘內再開燈直接關（不再等），每關一次重新計時；之後家人出現仍由 anti_down_family_restore 補開。
+#   夜間家人延遲 45 秒認出 93%、60 秒 96%（10/22～12/06 紀錄）；Iris 夜間手機換到客廳 AP 的 11 次都有實際二樓活動，沒有誤跳。
+#   新增 input_number.anti_down_identify_delay_sec（0＝不等、立刻關）、input_number.anti_down_iris_hold_min、input_datetime.anti_down_iris_judged_at（內部）。
+# - V4.3.12（2026-12-06，V4.5）：新增「家人 WiFi 晚到補開」script.anti_down_family_restore：家人寬限期只看手機連到哪台 WiFi AP（二樓人員辨識、家人位置都是），
+#   下樓後手機換到客廳 AP 要一段時間（10/22～12/06 共 103 次：中位數 32 秒、75% ≤ 60 秒、93% ≤ 3 分、最慢 6.5 分），這段期間家人開的燈會被關掉。
+#   08-7B V4.3.13 關燈後把關掉的燈交給這支腳本：最後一次關燈後 anti_down_family_restore_min（預設 7）分鐘內，家人（Iris 以外）出現（anti_down_family_seen 更新）
+#   或 Kenny 頂樓下樓，就把這段期間關掉、目前仍關著的燈／開關／電風扇補開（電視不補開）。Iris 仍是一開就關；手動開啟模式不補開。
+#   新增 input_number.anti_down_family_restore_min（0＝停用）、input_text.anti_down_restore_pending（內部）。
 # - V4.3.11（2026-12-06，V4.5）：新增 script.anti_down_kitchen_blink（廚房燈持續閃爍，呼叫端停止，保險 3 分鐘）與 script.anti_down_announce_blink（防下樓警告廣播＋廚房燈閃爍，
 #   廣播流程結束才停並關掉廚房燈）。08-7B V4.3.12 廣播改呼叫後者；08-7E V4.3.7 噪音警告廚房燈只在廣播期間閃爍，廣播完自動關閉開關。
 # - V4.3.10（2026-12-06，V4.5）：新增 input_boolean.anti_down_manual「手動開啟（直到關閉）」：開啟後不看時間、晚安情境、熟睡鎖、二樓人員、今晚解除，
@@ -60,6 +70,10 @@ input_datetime:
     name: 二樓夜間防下樓｜家人（Iris 以外）最近一次在二樓／車庫（內部）
     has_date: true
     has_time: true
+  anti_down_iris_judged_at:
+    name: 二樓夜間防下樓｜最近一次當作 Iris 執行（內部）
+    has_date: true
+    has_time: true
 
 input_number:
   anti_down_sunrise_offset_workday_min:
@@ -86,6 +100,30 @@ input_number:
     initial: 10
     mode: box
     icon: mdi:timer-sand
+  anti_down_family_restore_min:
+    name: 二樓夜間防下樓｜家人 WiFi 晚到補開（關燈後幾分鐘內，0＝停用）
+    min: 0
+    max: 15
+    step: 1
+    initial: 7
+    mode: box
+    icon: mdi:lightbulb-auto-outline
+  anti_down_identify_delay_sec:
+    name: 二樓夜間防下樓｜開燈後等幾秒確認是誰（0＝立刻關）
+    min: 0
+    max: 180
+    step: 5
+    initial: 60
+    mode: box
+    icon: mdi:account-question-outline
+  anti_down_iris_hold_min:
+    name: 二樓夜間防下樓｜當作 Iris 後幾分鐘內再開燈直接關
+    min: 1
+    max: 60
+    step: 1
+    initial: 10
+    mode: box
+    icon: mdi:account-lock-outline
   anti_down_announce_gap_min:
     name: 二樓夜間防下樓｜廣播最短間隔（分鐘）
     min: 1
@@ -111,6 +149,9 @@ input_text:
   anti_down_last:
     name: 二樓夜間防下樓｜最近一次動作（內部）
     max: 255
+  anti_down_restore_pending:
+    name: 二樓夜間防下樓｜等待補開的項目（內部）
+    max: 120
 
 template:
   - binary_sensor:
@@ -351,4 +392,166 @@ script:
       - action: switch.turn_off
         target:
           entity_id: switch.chu_fang_deng
+        continue_on_error: true
+
+  # V4.3.13：延遲確認是誰。08-7B 時間窗內有人開燈（非手動模式、不在「當作 Iris」的持續時間內）就用 script.turn_on 呼叫，mode single：
+  # 確認期間再有人開燈不重複計時，時間到一起處理
+  anti_down_identify:
+    alias: 防下樓｜延遲確認是誰 (V4.3.13)
+    description: >-
+      時間窗內有人開燈先不關，最多等 anti_down_identify_delay_sec 秒：家人（Iris 以外）被認出（時間窗變 off）就不關；
+      Iris 手機已連到二樓 AP，或時間到都沒認出，就當作 Iris，發 anti_down_identify_done 事件由 08-7B 關燈並廣播。
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - variables:
+          delay_s: "{{ states('input_number.anti_down_identify_delay_sec') | int(60) }}"
+      - wait_template: >-
+          {{ is_state('binary_sensor.anti_down_window', 'off')
+             or 'Iris' in ((state_attr('binary_sensor.er_lou_ping_mu_gan_ying_zong_he_pan_duan', 'matched_people') or '') | string).split(', ') }}
+        timeout:
+          seconds: "{{ delay_s }}"
+        continue_on_timeout: true
+      # 二樓人員同時變成「Jerry, Iris」這類情況，等時間窗樣板跟著更新再判斷，避免把家人當成 Iris
+      - delay:
+          seconds: 1
+      - if: "{{ is_state('binary_sensor.anti_down_window', 'off') }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.anti_down_last
+            data:
+              value: "{{ now().strftime('%H:%M:%S') }} 確認期間認出家人，不關燈"
+            continue_on_error: true
+          - action: logbook.log
+            data:
+              name: 二樓夜間防下樓
+              message: "{{ now().strftime('%H:%M:%S') }} 開燈後確認期間認出家人（或時間窗結束），不關燈（二樓人員：{{ state_attr('binary_sensor.er_lou_ping_mu_gan_ying_zong_he_pan_duan', 'matched_people') }}）"
+            continue_on_error: true
+          - stop: "認出家人，不關燈"
+      - variables:
+          reason: "{{ 'Iris 手機在二樓' if 'Iris' in ((state_attr('binary_sensor.er_lou_ping_mu_gan_ying_zong_he_pan_duan', 'matched_people') or '') | string).split(', ') else ('等 ' ~ delay_s ~ ' 秒沒有認出家人') }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.anti_down_iris_judged_at
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+        continue_on_error: true
+      - action: logbook.log
+        data:
+          name: 二樓夜間防下樓
+          message: "{{ now().strftime('%H:%M:%S') }} {{ reason }}，當作 Iris 執行防下樓"
+        continue_on_error: true
+      - event: anti_down_identify_done
+        event_data:
+          reason: "{{ reason }}"
+
+  # V4.3.12：家人 WiFi 晚到補開。08-7B 每次關燈都用 script.turn_on 呼叫（非阻塞），mode restart：等待的項目存在 input_text.anti_down_restore_pending，
+  # 每次重新開始都合併上一輪還沒補開的項目，計時從最後一次關燈算起
+  anti_down_family_restore:
+    alias: 防下樓｜家人 WiFi 晚到補開 (V4.3.12)
+    description: >-
+      防下樓關燈後 anti_down_family_restore_min 分鐘內，家人（Iris 以外）在二樓／車庫出現（anti_down_family_seen 更新）或 Kenny 頂樓下樓，
+      就把這段期間被關掉、目前仍關著的燈／開關／電風扇重新打開。手機換到二樓 WiFi AP 中位數約 30 秒、最慢約 6.5 分鐘（2026-12-06 統計）。
+    mode: restart
+    fields:
+      ids:
+        description: 這次被 08-7B 關掉的實體清單
+    variables:
+      all_ids:
+        - light.yeelink_color5_4181_light
+        - light.yeelink_color5_106d_light
+        - light.yeelink_color5_fab7_light
+        - light.yeelink_color5_8e3f_light
+        - light.yeelink_color5_5007_light
+        - light.yeelink_color5_2024_light
+        - light.yeelink_color5_f21d_light
+        - light.yeelink_color5_53ed_light
+        - light.yeelink_color5_f618_light
+        - light.yeelink_color5_c8d3_light
+        - switch.ke_ting_kan_deng
+        - switch.ke_ting_bi_deng
+        - switch.ke_ting_huan_rao_deng
+        - switch.can_ting_deng
+        - switch.can_ting_bi_deng
+        - switch.can_ting_kan_deng
+        - switch.chu_fang_deng
+        - switch.er_san_lou_lou_ti_deng
+        - switch.san_lou_lou_ti_deng
+        - fan.ke_ting_dian_feng_shan
+    sequence:
+      - variables:
+          win_s: "{{ ((states('input_number.anti_down_family_restore_min') | float(7)) * 60) | int }}"
+          # 上一輪還沒補開的項目（存的是 all_ids 的索引；超過時限的舊資料不要）
+          old_idx: "{% set parts = (states('input_text.anti_down_restore_pending') | string).split('|') %}{{ (parts[1].split(',') | reject('eq', '') | map('int') | list) if (parts | length == 2 and (as_timestamp(now()) - (parts[0] | float(0))) < win_s) else [] }}"
+          new_idx: "{% set src = ids if (ids is defined and ids is not string and ids is iterable) else [] %}{% set ns = namespace(l=[]) %}{% for i in range(all_ids | length) %}{% if all_ids[i] in src %}{% set ns.l = ns.l + [i] %}{% endif %}{% endfor %}{{ ns.l }}"
+          merged: "{{ (old_idx + new_idx) | unique | sort | list }}"
+      - if: "{{ win_s <= 0 or merged | length == 0 }}"
+        then:
+          - stop: "沒有要等待補開的項目（或已停用）"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.anti_down_restore_pending
+        data:
+          value: "{{ (as_timestamp(now()) | int) ~ '|' ~ (merged | join(',')) }}"
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: input_datetime.anti_down_family_seen
+          - trigger: template
+            value_template: >-
+              {% set lp = states('input_text.topfloor_last_path') | string %}
+              {{ '|' in lp and 'down' in lp.split('|')[0] and (as_timestamp(now()) - (lp.split('|')[1] | float(0))) < 180 }}
+        timeout:
+          seconds: "{{ win_s }}"
+        continue_on_timeout: true
+      - if: "{{ wait.trigger is none }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.anti_down_restore_pending
+            data:
+              value: ""
+            continue_on_error: true
+          - stop: "時限內家人沒有出現，不補開"
+      # 等時間窗跟著家人出現更新成 off；手動開啟模式（不看家人）或時間窗仍開著就不補開
+      - delay:
+          seconds: 1
+      - if: "{{ not (is_state('binary_sensor.anti_down_window', 'off') and is_state('input_boolean.anti_down_manual', 'off')) }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.anti_down_restore_pending
+            data:
+              value: ""
+            continue_on_error: true
+          - stop: "時間窗仍開著或手動開啟中，不補開"
+      # 防下樓廣播閃爍中先等它結束（閃爍腳本最後會關廚房燈），再補開
+      - wait_template: "{{ is_state('script.anti_down_announce_blink', 'off') and is_state('script.anti_down_kitchen_blink', 'off') }}"
+        timeout: "00:01:30"
+        continue_on_timeout: true
+      - variables:
+          todo: "{% set ns = namespace(l=[]) %}{% for i in merged %}{% if i < (all_ids | length) and is_state(all_ids[i], 'off') %}{% set ns.l = ns.l + [all_ids[i]] %}{% endif %}{% endfor %}{{ ns.l }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.anti_down_restore_pending
+        data:
+          value: ""
+        continue_on_error: true
+      - if: "{{ todo | length == 0 }}"
+        then:
+          - stop: "要補開的項目都已經開著"
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ todo }}"
+        continue_on_error: true
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.anti_down_last
+        data:
+          value: "{{ (now().strftime('%H:%M:%S') ~ ' 家人出現補開 ' ~ (todo | map('replace', 'light.yeelink_color5_', '') | map('replace', 'switch.', '') | join('、')))[:255] }}"
+        continue_on_error: true
+      - action: logbook.log
+        data:
+          name: 二樓夜間防下樓
+          message: "{{ now().strftime('%H:%M:%S') }} 家人（Iris 以外）出現，補開剛才被關掉的 {{ todo | length }} 個項目（{{ todo | join('、') }}）"
         continue_on_error: true
