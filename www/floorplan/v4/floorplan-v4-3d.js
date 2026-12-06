@@ -1,4 +1,6 @@
-/* Floorplan V4.2.3 (UI4.5) - real 3D view
+/* Floorplan V4.2.4 (UI4.5) - real 3D view
+ * V4.2.4（2026-12-06，AI 4.5.1）：未知車輛車模（房車 sedan.glb、休旅車 suv.glb、機車 motorcycle.glb）補上平滑法線（make_generic_cars.py／make_moto.py V2），
+ *   原本沒有法線、three.js 只能平面著色而一格一格；車模快取版號 v45a → v45b，各裝置重新整理就會讀到新檔。
  * V4.2.3（2026-12-05，AI 4.5）：①Luxgen N7 車模輪子與輪拱精緻化（make_n7.py V2：補上法線、圓弧胎肩輪胎、雙五輻輪圈＋煞車碟盤、
  *   輪拱開口沿圓弧切齊＋黑色內襯、燈條改連續條帶），車模快取版號 v45a。②側欄（時間／天氣／保全／攝影機按鈕／成員）
  *   原本每次 HA 任何狀態變動都整塊重畫（一秒好幾次），偶爾在 Safari／HA App 留下重畫一半的殘影（攝影機按鈕字和圖示變很淡，
@@ -39,7 +41,7 @@ const loadThree = () => {
 // V4.1.1（2026-11-15）真車模提早載入：原本車模要等 3D 卡片建好場景（打開儀表板後約 6～7 秒）才開始下載與解析，
 //   期間畫面先顯示程式畫的替代車模（不是 Tesla／Luxgen），載好才換。現在模組一載入就同步預載（與 HA 自己載入並行），
 //   場景建好時通常已經準備好；準備好之前不顯示替代車模（_carHold），避免「先出現不對的車再變成真車」。
-const CAR_VER = "v45a";
+const CAR_VER = "v45b";
 const CAR_FILES = { tesla: "tesla_model3.glb", luxgen: "luxgen_n7.glb", sedan: "sedan.glb", suv: "suv.glb", moto: "motorcycle.glb" };
 let carGltfPromise = null;
 const preloadCarGltf = () => {
