@@ -1703,16 +1703,22 @@ views:
         show_header_toggle: false
         state_color: true
         entities:
+          - entity: input_number.anti_down_family_restore_min
+            name: "二樓夜間防下樓｜家人 WiFi 晚到補開（關燈後幾分鐘內，0＝停用）"
           - entity: input_number.anti_down_family_grace_min
             name: "二樓夜間防下樓｜家人出現後不擋的分鐘數"
           - entity: input_number.anti_down_announce_gap_min
             name: "二樓夜間防下樓｜廣播最短間隔（分鐘）"
           - entity: input_number.anti_down_announced
             name: "二樓夜間防下樓｜廣播次數"
+          - entity: input_number.anti_down_iris_hold_min
+            name: "二樓夜間防下樓｜當作 Iris 後幾分鐘內再開燈直接關"
           - entity: input_number.anti_down_sunrise_offset_holiday_min
             name: "二樓夜間防下樓｜結束時間（假日，日出後幾分鐘）"
           - entity: input_number.anti_down_sunrise_offset_workday_min
             name: "二樓夜間防下樓｜結束時間（平日，日出後幾分鐘）"
+          - entity: input_number.anti_down_identify_delay_sec
+            name: "二樓夜間防下樓｜開燈後等幾秒確認是誰（0＝立刻關）"
           - entity: input_number.anti_down_blocked
             name: "二樓夜間防下樓｜關掉次數"
           - entity: input_number.weather_sun_shift_rainy_min
@@ -1729,6 +1735,26 @@ views:
             name: "自動情境最早啟動（工作日，日出後幾分鐘）"
           - entity: input_number.auto_scene_earliest_sunrise_offset_holiday_min
             name: "自動情境最早啟動（非工作日，日出後幾分鐘）"
+        card_mod: *cm
+    - type: vertical-stack
+      card_mod:
+        style: |
+          :host { display: block; background: rgba(120,120,128,.10); border-radius: 22px; padding: 0 10px 12px; box-sizing: border-box; }
+          ha-card { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
+      cards:
+      - type: heading
+        heading: "文字"
+        heading_style: title
+        card_mod:
+          style: |
+            .container { padding: 14px 6px 4px !important; }
+            .title { font-size: 13px !important; font-weight: 600 !important; letter-spacing: .3px; color: var(--secondary-text-color) !important; }
+      - type: entities
+        show_header_toggle: false
+        state_color: true
+        entities:
+          - entity: input_text.anti_down_restore_pending
+            name: "二樓夜間防下樓｜等待補開的項目（內部）"
         card_mod: *cm
     - type: vertical-stack
       card_mod:
@@ -3612,7 +3638,7 @@ views:
           ha-card { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
       cards:
       - type: heading
-        heading: "情境（24）"
+        heading: "情境（25）"
         heading_style: title
         card_mod:
           style: |
@@ -3621,8 +3647,8 @@ views:
       - type: custom:button-card
         template: prows
         variables:
-          items: [["input_boolean.aqara_zai_jia", "Aqara 在家"], ["input_boolean.aqara_wan_an", "Aqara 晚安"], ["input_boolean.aqara_guan_bi", "Aqara 解除"], ["input_boolean.aqara_chu_fa", "Aqara 觸發"], ["input_boolean.aqara_li_jia", "Aqara 離家"], ["input_boolean.google_scene_chu_men_trigger", "Google 出門情境按鈕"], ["input_boolean.google_scene_dao_jia_trigger", "Google 到家情境按鈕"], ["input_boolean.google_scene_zao_an_trigger", "Google 早安情境按鈕"]]
-        triggers_update: ["input_boolean.aqara_zai_jia", "input_boolean.aqara_wan_an", "input_boolean.aqara_guan_bi", "input_boolean.aqara_chu_fa", "input_boolean.aqara_li_jia", "input_boolean.google_scene_chu_men_trigger", "input_boolean.google_scene_dao_jia_trigger", "input_boolean.google_scene_zao_an_trigger"]
+          items: [["input_boolean.aqara_zai_jia", "Aqara 在家"], ["input_boolean.aqara_wan_an", "Aqara 晚安"], ["input_boolean.aqara_guan_bi", "Aqara 解除"], ["input_boolean.aqara_chu_fa", "Aqara 觸發"], ["input_boolean.aqara_li_jia", "Aqara 離家"], ["input_boolean.google_scene_chu_men_trigger", "Google 出門情境按鈕"], ["input_boolean.google_scene_dao_jia_trigger", "Google 到家情境按鈕"], ["input_boolean.google_scene_zao_an_trigger", "Google 早安情境按鈕"], ["input_boolean.google_scene_wan_an_trigger", "Google 晚安情境按鈕"]]
+        triggers_update: ["input_boolean.aqara_zai_jia", "input_boolean.aqara_wan_an", "input_boolean.aqara_guan_bi", "input_boolean.aqara_chu_fa", "input_boolean.aqara_li_jia", "input_boolean.google_scene_chu_men_trigger", "input_boolean.google_scene_dao_jia_trigger", "input_boolean.google_scene_zao_an_trigger", "input_boolean.google_scene_wan_an_trigger"]
     - type: vertical-stack
       card_mod:
         style: |
@@ -3639,8 +3665,8 @@ views:
       - type: custom:button-card
         template: prows
         variables:
-          items: [["input_boolean.google_scene_wan_an_trigger", "Google 晚安情境按鈕"], ["input_boolean.hk_scene_home", "HomeKit 到家情境按鈕"], ["input_boolean.hk_scene_goodmorning", "HomeKit 早安情境按鈕"], ["input_boolean.hk_scene_goodnight", "HomeKit 晚安情境按鈕"], ["input_boolean.hk_scene_away", "HomeKit 離家情境按鈕"], ["input_boolean.leave_notice_sent", "離家通知已發送"]]
-        triggers_update: ["input_boolean.google_scene_wan_an_trigger", "input_boolean.hk_scene_home", "input_boolean.hk_scene_goodmorning", "input_boolean.hk_scene_goodnight", "input_boolean.hk_scene_away", "input_boolean.leave_notice_sent"]
+          items: [["input_boolean.hk_scene_home", "HomeKit 到家情境按鈕"], ["input_boolean.hk_scene_goodmorning", "HomeKit 早安情境按鈕"], ["input_boolean.hk_scene_goodnight", "HomeKit 晚安情境按鈕"], ["input_boolean.hk_scene_away", "HomeKit 離家情境按鈕"], ["input_boolean.leave_notice_sent", "離家通知已發送"]]
+        triggers_update: ["input_boolean.hk_scene_home", "input_boolean.hk_scene_goodmorning", "input_boolean.hk_scene_goodnight", "input_boolean.hk_scene_away", "input_boolean.leave_notice_sent"]
       - type: entities
         show_header_toggle: false
         state_color: true
@@ -3649,6 +3675,10 @@ views:
             name: "二樓夜間防下樓｜家人（Iris 以外）最近一次在二樓／車庫（內部）"
           - entity: input_datetime.anti_down_night_done_at
             name: "二樓夜間防下樓｜晚安情境最近一次執行（內部）"
+          - entity: input_datetime.anti_down_last_announce
+            name: "二樓夜間防下樓｜最近一次廣播（內部）"
+          - entity: input_datetime.anti_down_iris_judged_at
+            name: "二樓夜間防下樓｜最近一次當作 Iris 執行（內部）"
         card_mod: *cm
     - type: vertical-stack
       card_mod:
@@ -3667,8 +3697,6 @@ views:
         show_header_toggle: false
         state_color: true
         entities:
-          - entity: input_datetime.anti_down_last_announce
-            name: "二樓夜間防下樓｜最近一次廣播（內部）"
           - entity: input_datetime.scene_verify_skip_alarm_until
             name: "情境檢查略過保全模式檢查到（內部）"
           - entity: input_datetime.auto_scene_earliest_holiday
