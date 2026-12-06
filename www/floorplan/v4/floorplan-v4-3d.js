@@ -1,5 +1,5 @@
 /* Floorplan V4.2.4 (UI4.5) - real 3D view
- * V4.2.4（2026-12-06，AI 4.5.1）：未知車輛車模（房車 sedan.glb、休旅車 suv.glb、機車 motorcycle.glb）補上平滑法線（make_generic_cars.py／make_moto.py V2），
+ * V4.2.4（2026-12-06，AI 4.5）：未知車輛車模（房車 sedan.glb、休旅車 suv.glb、機車 motorcycle.glb）補上平滑法線（make_generic_cars.py／make_moto.py V2），
  *   原本沒有法線、three.js 只能平面著色而一格一格；車模快取版號 v45a → v45b，各裝置重新整理就會讀到新檔。
  * V4.2.3（2026-12-05，AI 4.5）：①Luxgen N7 車模輪子與輪拱精緻化（make_n7.py V2：補上法線、圓弧胎肩輪胎、雙五輻輪圈＋煞車碟盤、
  *   輪拱開口沿圓弧切齊＋黑色內襯、燈條改連續條帶），車模快取版號 v45a。②側欄（時間／天氣／保全／攝影機按鈕／成員）
