@@ -1,7 +1,9 @@
 # ─────────────────────────────────────────────────────────────
-# 08-7B二樓夜間防下樓AI (V4.3.11)
-# 相容版本：Helpers V4.3.10（packages/v43_anti_down.yaml）
+# 08-7B二樓夜間防下樓AI (V4.3.12)
+# 相容版本：Helpers V4.3.11（packages/v43_anti_down.yaml）
 # 更新紀錄（統一格式）：
+# - V4.3.12（2026-12-06，V4.5）：執行警告廣播時，廚房燈持續閃爍直到廣播流程結束（改呼叫 script.anti_down_announce_blink，仍是非阻塞），結束後廚房燈關閉。
+#   閃爍期間廚房燈被閃爍腳本打開不算有人開燈（觸發當下就排除，不排隊）；同一時間有人開其他燈照常關掉，但不去關正在閃的廚房燈。
 # - V4.3.11（2026-12-06，V4.5）：新增「手動開啟（直到關閉）」input_boolean.anti_down_manual：開啟後不看時間窗（時間、晚安情境、熟睡鎖、二樓人員、今晚解除、家人寬限期），
 #   二樓燈／電視／電風扇一打開就關掉並廣播，直到手動關閉；開啟當下先掃一次殘留的燈。緊急狀況（緊急模式快照、eq99、緊急判斷開關、30 分鐘內地震預警、煙霧／CO 警報）、
 #   氣氛燈提醒、噪音警告進行中仍不擋。手動模式的廣播不念「睡覺時間到早上幾點」。
@@ -12,14 +14,14 @@
 #   電視只用網路指令（remote.turn_off）關機待機，絕不送紅外線；09C 喚醒中（tv_ir_power 開或 09C 執行中）不處理電視。
 #   100A、08-8A 在時間窗內不啟動，避免被誤判成早安／到家，或和本自動化互搶。HA 重啟後 90 秒重新掃描（SOP-20）。
 # ─────────────────────────────────────────────────────────────
-- alias: 08-7B二樓夜間防下樓AI (V4.3.11)
+- alias: 08-7B二樓夜間防下樓AI (V4.3.12)
   id: ai_08_7b_anti_down
   description: 夜間睡覺時間窗內（二樓只有 Iris 或沒人），或「手動開啟（直到關閉）」開著時，客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇一打開就立刻關掉並廣播提醒
   mode: queued
   max: 20
   max_exceeded: silent
   variables:
-    automation_version: "V4.3.11"
+    automation_version: "V4.3.12"
     light_ids:
       - light.yeelink_color5_4181_light
       - light.yeelink_color5_106d_light
@@ -84,6 +86,12 @@
     - id: ha_start
       trigger: homeassistant
       event: start
+  conditions:
+    # V4.3.12：廣播閃爍中，廚房燈被閃爍腳本打開不算有人開燈（觸發當下就排除，避免每秒排隊一次）
+    - condition: template
+      value_template: >-
+        {{ not (trigger.id == 'dev_on' and trigger.entity_id == 'switch.chu_fang_deng'
+                and (is_state('script.anti_down_kitchen_blink', 'on') or is_state('script.anti_down_announce_blink', 'on'))) }}
   actions:
     - if: "{{ trigger.id == 'ha_start' }}"
       then:
@@ -108,8 +116,12 @@
           {{ is_state('input_boolean.tv_ir_power', 'on')
              or (states.automation | selectattr('attributes.id', 'defined') | selectattr('attributes.id', 'eq', 'ai_09c_tv_keepalive')
                  | map(attribute='attributes.current') | map('int', 0) | sum) > 0 }}
+        # V4.3.12：廚房燈正在廣播閃爍時不列入要關的清單（閃爍結束會由閃爍腳本關掉）
+        sw_ids: >-
+          {{ switch_ids | reject('eq', 'switch.chu_fang_deng') | list
+             if (is_state('script.anti_down_kitchen_blink', 'on') or is_state('script.anti_down_announce_blink', 'on')) else switch_ids }}
         first_on: >-
-          {{ ((light_ids + switch_ids) | select('is_state', 'on') | list)
+          {{ ((light_ids + sw_ids) | select('is_state', 'on') | list)
              + ([fan_id] if is_state(fan_id, 'on') else [])
              + ([tv_media] if (is_state(tv_media, 'on') and not tv_busy) else []) }}
     - if: "{{ first_on | length == 0 }}"
@@ -127,11 +139,11 @@
                     data:
                       transition: 0
                     continue_on_error: true
-              - if: "{{ (switch_ids | select('is_state', 'on') | list) | length > 0 }}"
+              - if: "{{ (sw_ids | select('is_state', 'on') | list) | length > 0 }}"
                 then:
                   - action: switch.turn_off
                     target:
-                      entity_id: "{{ switch_ids | select('is_state', 'on') | list }}"
+                      entity_id: "{{ sw_ids | select('is_state', 'on') | list }}"
                     continue_on_error: true
               - if: "{{ is_state(fan_id, 'on') }}"
                 then:
@@ -149,7 +161,7 @@
               milliseconds: 500
         until: >-
           {{ repeat.index >= 3
-             or ((light_ids + switch_ids) | select('is_state', 'on') | list | length == 0
+             or ((light_ids + sw_ids) | select('is_state', 'on') | list | length == 0
                  and not is_state(fan_id, 'on')
                  and (tv_busy or not is_state(tv_media, 'on'))) }}
     - action: input_number.increment
@@ -167,7 +179,7 @@
         name: 二樓夜間防下樓
         message: "{{ now().strftime('%H:%M:%S') }} 夜間睡覺時間，立即關閉 {{ first_on | length }} 個項目（{{ first_on | join('、') }}）"
       continue_on_error: true
-    # 廣播（客廳 HomePod、一般音量、非阻塞，避免排隊拖慢下一次關燈）
+    # 廣播（客廳 HomePod、一般音量、非阻塞，避免排隊拖慢下一次關燈）；V4.3.12：廣播期間廚房燈持續閃爍，廣播流程結束才停（anti_down_announce_blink）
     - if: >-
         {{ is_state('input_boolean.anti_down_announce_enable', 'on')
            and (as_timestamp(now()) - as_timestamp(states('input_datetime.anti_down_last_announce'), 0)) > (states('input_number.anti_down_announce_gap_min') | float(3)) * 60 }}
@@ -184,12 +196,9 @@
           continue_on_error: true
         - action: script.turn_on
           target:
-            entity_id: script.announce
+            entity_id: script.anti_down_announce_blink
           data:
             variables:
-              level: general
-              player: media_player.ke_ting_homepod
-              force: true
               message: >-
                 {% set e = state_attr('binary_sensor.anti_down_window', 'end') %}
                 {% set et = (e | as_datetime | as_local) if (e not in [none, '', 'None'] and is_state('binary_sensor.anti_down_window', 'on')) else none %}

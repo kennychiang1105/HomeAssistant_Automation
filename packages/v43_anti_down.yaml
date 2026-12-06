@@ -1,6 +1,8 @@
 # ─────────────────────────────────────────────────────────────
-# 二樓夜間防下樓＋噪音警告 (V4.3.10)
+# 二樓夜間防下樓＋噪音警告 (V4.3.11)
 # 更新紀錄（統一格式）：
+# - V4.3.11（2026-12-06，V4.5）：新增 script.anti_down_kitchen_blink（廚房燈持續閃爍，呼叫端停止，保險 3 分鐘）與 script.anti_down_announce_blink（防下樓警告廣播＋廚房燈閃爍，
+#   廣播流程結束才停並關掉廚房燈）。08-7B V4.3.12 廣播改呼叫後者；08-7E V4.3.7 噪音警告廚房燈只在廣播期間閃爍，廣播完自動關閉開關。
 # - V4.3.10（2026-12-06，V4.5）：新增 input_boolean.anti_down_manual「手動開啟（直到關閉）」：開啟後不看時間、晚安情境、熟睡鎖、二樓人員、今晚解除，
 #   08-7B 一律執行防下樓（緊急狀況、氣氛燈提醒、噪音警告進行中仍不擋），直到手動關閉；不設 initial（重開機後維持開／關，SOP-20）。
 #   binary_sensor.anti_down_window（時間窗）本身不變（template 改了要重啟才生效），手動開啟由 08-7B、08-8A、100A、800-14、9B 各自判斷。
@@ -295,3 +297,58 @@ script:
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.mood_alert_active
+
+  # V4.3.11：廚房燈持續閃爍（噪音警告、防下樓廣播期間用），由呼叫端在廣播流程結束時 script.turn_off 停止並決定廚房燈最後開或關
+  anti_down_kitchen_blink:
+    alias: 廚房燈持續閃爍 (V4.3.11)
+    description: 廚房燈亮 1 秒、滅 1 秒持續閃爍，直到呼叫端停止（script.turn_off）；保險最多 3 分鐘。噪音警告（08-7E）與防下樓廣播（anti_down_announce_blink）使用。
+    mode: restart
+    sequence:
+      - repeat:
+          while:
+            - condition: template
+              value_template: "{{ states('switch.chu_fang_deng') in ['on', 'off'] and repeat.index <= 90 }}"
+          sequence:
+            - action: switch.turn_on
+              target:
+                entity_id: switch.chu_fang_deng
+              continue_on_error: true
+            - delay:
+                milliseconds: 1000
+            - action: switch.turn_off
+              target:
+                entity_id: switch.chu_fang_deng
+              continue_on_error: true
+            - delay:
+                milliseconds: 1000
+
+  # V4.3.11：防下樓警告廣播＋廚房燈閃爍，廣播流程結束（含排隊、播放、音量還原）才停，最後廚房燈關閉。08-7B 用 script.turn_on 非阻塞呼叫，不拖慢下一次關燈
+  anti_down_announce_blink:
+    alias: 防下樓廣播＋廚房燈閃爍 (V4.3.11)
+    description: 客廳 HomePod 播防下樓警告，廣播期間廚房燈持續閃爍，廣播結束後停止並把廚房燈關掉
+    mode: single
+    max_exceeded: silent
+    fields:
+      message:
+        description: 廣播內容
+        required: true
+    sequence:
+      - action: script.turn_on
+        target:
+          entity_id: script.anti_down_kitchen_blink
+        continue_on_error: true
+      - action: script.announce
+        data:
+          level: general
+          player: media_player.ke_ting_homepod
+          force: true
+          message: "{{ message }}"
+        continue_on_error: true
+      - action: script.turn_off
+        target:
+          entity_id: script.anti_down_kitchen_blink
+        continue_on_error: true
+      - action: switch.turn_off
+        target:
+          entity_id: switch.chu_fang_deng
+        continue_on_error: true

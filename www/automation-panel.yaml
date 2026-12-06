@@ -1683,7 +1683,7 @@ views:
       - type: custom:button-card
         template: prows
         variables:
-          items: [["input_boolean.anti_down_override", "二樓夜間防下樓｜今晚解除", "off"], ["input_boolean.anti_down_manual", "二樓夜間防下樓｜手動開啟（直到關閉）"], ["input_boolean.noise_warning", "噪音警告", "off"], ["input_boolean.weather_sun_adjust_off", "關閉日出日落的天氣調整", "off"]]
+          items: [["input_boolean.anti_down_override", "二樓夜間防下樓｜今晚解除", "off"], ["input_boolean.anti_down_manual", "二樓夜間防下樓｜手動開啟（直到關閉）", "off"], ["input_boolean.noise_warning", "噪音警告", "off"], ["input_boolean.weather_sun_adjust_off", "關閉日出日落的天氣調整", "off"]]
         triggers_update: ["input_boolean.anti_down_override", "input_boolean.anti_down_manual", "input_boolean.noise_warning", "input_boolean.weather_sun_adjust_off"]
     - type: custom:layout-break
     - type: vertical-stack
