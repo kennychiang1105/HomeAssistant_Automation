@@ -1,6 +1,7 @@
 # ──────────────────────────────────────────────
-# 100A自動啟動到家早安情境AI (V4.2.0)
+# 100A自動啟動到家早安情境AI (V4.3.7)
 # 更新紀錄：
+# - V4.3.7（2026-12-06，V4.5）：防下樓「手動開啟（直到關閉）」（input_boolean.anti_down_manual）開著時，同樣不自動啟動到家／早安情境。
 # - V4.3.6（2026-11-03）：自動啟動到家／早安情境不再發 HA 資訊通知（使用者要求）。
 # - V4.3.5（2026-10-29）：二樓夜間防下樓時間窗（binary_sensor.anti_down_window，見 08-7B）期間不自動啟動到家／早安情境，避免 Iris 夜間下樓、開燈被誤判成早安或在家。
 # - V4.2.3（2026-10-25）：網關同步鎖期間（106C 解除流程）不自動啟動到家／早安情境（解除流程中網關短暫變成「解除」，會被誤判成要到家）。
@@ -23,7 +24,7 @@
 #   防重複沿用 aqara_last_away_goodnight_triggered（180 秒）；自動啟動後發 HA 資訊通知（不發 LINE），並寫 input_text.auto_scene_last。
 # ──────────────────────────────────────────────
 - id: ai_100a_auto_arrive_morning_v41
-  alias: 100A自動啟動到家早安情境AI (V4.3.6)
+  alias: 100A自動啟動到家早安情境AI (V4.3.7)
   description: >
     家裡有活動跡象（燈、風扇、鐵門關閉）且保全不是在家模式時，自動啟動早安或到家情境。
   mode: single
@@ -118,7 +119,7 @@
   conditions:
     - alias: "二樓夜間防下樓時間窗（Kenny 熟睡、只有 Iris 或沒人在二樓）期間不自動啟動到家／早安情境"
       condition: template
-      value_template: "{{ not is_state('binary_sensor.anti_down_window', 'on') }}"
+      value_template: "{{ not (is_state('binary_sensor.anti_down_window', 'on') or is_state('input_boolean.anti_down_manual', 'on')) }}"
     - alias: "網關同步鎖期間（106C 解除流程）不自動啟動到家／早安情境"
       condition: template
       value_template: "{{ as_timestamp(now()) > as_timestamp(states('input_datetime.gateway_sync_lock_until'), 0) }}"

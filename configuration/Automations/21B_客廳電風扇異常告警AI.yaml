@@ -1,28 +1,39 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 21B_客廳電風扇異常告警AI (V4.0.0)
-# 相容版本：Helpers V3.9（已確認）
+# 21B_客廳電風扇異常告警AI (V4.0.3)
+# 相容版本：Helpers V4.1.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.0.3（2026-12-05）：修正風扇正常運轉卻廣播「電源連線異常」：12-05 21:49～22:35 風扇 Wi-Fi 不穩（HA 主機 ping 風扇 95～100% 掉封包，路由器與 NAS 0%），
+#           HA 本機連線（miio）斷 93 秒、191 秒就超過原本 1 分鐘門檻而廣播兩次。①離線改為持續 5 分鐘才告警（當晚最長一次 191 秒，不會再誤報）；
+#           ②離線告警 30 分鐘內只發一次；③訊息依原因區分：「連線中斷超過 5 分鐘（HA 連不到風扇）」與「防關閉模式下被關閉」，不再一律說「電源連線異常」。
+# - V4.0.2（2026-12-05）：①LINE 內容改用 to_json：原本 tojson 把 🛜 轉成 🛜，HA 解析後變成無效字元，紀錄器存不了這則事件
+#           （12-05 13:12「str is not valid UTF-8: surrogates not allowed」），一併拿掉 🛜；②維護模式（網路設備剛重開機）期間不告警、不廣播
+#           （12-05 13:12 AP 重開，風扇離線 1 分鐘就廣播「電源連線異常」）；③移除重複的 HA 通知（原本同一事件發兩則）與永遠成立的 if；
+#           ④廣播音量改用 announce 的 volume 欄位（播完自動還原），不再固定把客廳 HomePod 設回 0.5。
 # - V4.0.1（2026-10-31）：LINE 文字移除「（🔴）」——卡片會把 emoji 轉成圖示，括號裡變空白顯示成「（）」。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # - V3.0：統一命名規範、欄位標準化與通知標題版本同步。
 # - V3.1：移除已下線 TV remote 裝置依賴，避免 Unknown entity 導致設定失敗。
 # ─────────────────────────────────────────────────────────────
-- alias: 21B_客廳電風扇異常告警AI (V4.0.0)
+- alias: 21B_客廳電風扇異常告警AI (V4.0.3)
   id: ai_living_room_fan_anomaly_alert
   description: "當風扇在自動模式下離線或關閉時發出警報"
   mode: single
 
   variables:
-    automation_version: "V4.0.0"
+    automation_version: "V4.0.3"
     line_bot_target_user_id: "{{ states('sensor.line_bot_target_user_id') }}"
+    is_offline: "{{ trigger.id | default('') == 'became_unavailable' }}"
+    speak_msg: "{{ '智慧家庭警告: 客廳電風扇連線中斷超過 5 分鐘，請確認風扇電源與網路！' if is_offline else '智慧家庭警告: 客廳電風扇在防關閉模式下被關閉，請確認！' }}"
+    line_msg: "{{ '客廳電風扇連線中斷超過 5 分鐘（HA 連不到風扇），請確認電源與 Wi-Fi 連線狀態。' if is_offline else '客廳電風扇在防關閉模式下被關閉，請確認。' }}"
 
   triggers:
     - platform: state
       entity_id: fan.ke_ting_dian_feng_shan
       to: unavailable
+      # V4.0.3：1 分鐘 → 5 分鐘（Wi-Fi 短暫斷線不告警）
       for:
-        minutes: 1
+        minutes: 5
       id: became_unavailable
     - platform: state
       entity_id: fan.ke_ting_dian_feng_shan
@@ -32,6 +43,15 @@
       id: turned_off
 
   condition:
+    # V4.0.2：網路設備剛重開機（維護模式）時，風扇短暫離線是正常的，不告警
+    - condition: state
+      entity_id: binary_sensor.maintenance_active
+      state: "off"
+    # V4.0.3：離線告警 30 分鐘內只發一次（風扇 Wi-Fi 不穩時會反覆斷線）
+    - condition: template
+      value_template: >-
+        {% set lt = as_datetime(this.attributes.get('last_triggered'), none) if this is defined else none %}
+        {{ trigger.id != 'became_unavailable' or lt is none or (now() - lt).total_seconds() > 1800 }}
     - condition: or
       conditions:
         # 條件一：風扇直接變為 unavailable
@@ -50,92 +70,34 @@
               state: idle
 
   actions:
-    - data:
+    - action: script.notify_dispatch
+      data:
         level: important
         line: false
-        source: "21B_客廳電風扇異常告警AI (V4.0.0)"
+        source: "21B_客廳電風扇異常告警AI (V4.0.3)"
         version: "{{ automation_version | default('', true) }}"
-        title: "21B_客廳電風扇異常告警AI (V4.0.0)"
-        message: "智慧家庭警告: 客廳電風扇電源連線異常，請確認！"
-      action: script.notify_dispatch
-      enabled: true
+        title: "21B_客廳電風扇異常告警AI (V4.0.3)"
+        message: "{{ speak_msg }}"
     - if:
         - condition: state
           entity_id: input_boolean.notify_line_important_enable
           state: "on"
       then:
-        - service: script.send_line_to_user
+        - action: script.send_line_to_user
           data:
-            source: "21B_客廳電風扇異常告警AI (V4.0.0)"
+            source: "21B_客廳電風扇異常告警AI (V4.0.3)"
             user_id: "{{ line_bot_target_user_id }}"
             payload: >-
               {{
                 [
                   {"type":"text","text":"【智慧家庭通知】重要 Important ❗"},
-                  {"type":"text","text":"⚠️ 智慧家庭告警：\n🛜 客廳電風扇電源連線異常，請確認電源與連線狀態。"}
-                ] | tojson
+                  {"type":"text","text":"⚠️ 智慧家庭告警：\n" ~ line_msg}
+                ] | to_json
               }}
-    - if:
-        - condition: template
-          value_template: '{{ true }}'
-      then:
-        - parallel:
-            - data:
-                volume_level: 0.8
-              action: media_player.volume_set
-              target:
-                entity_id: media_player.ke_ting_homepod
-            - data:
-                level: important
-                line: false
-                source: "21B_客廳電風扇異常告警AI (V4.0.0)"
-                version: "{{ automation_version | default('', true) }}"
-                message: "智慧家庭警告: 客廳電風扇電源連線異常，請確認！"
-                title: 智慧家庭告警
-              action: script.notify_dispatch
-            # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
-        - action: script.announce
-          data:
-            level: important
-            repeat_count: 2
-            message: "智慧家庭警告: 客廳電風扇電源連線異常，請確認！"
-        # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
-        - data:
-            volume_level: 0.5
-          action: media_player.volume_set
-          target:
-            entity_id: media_player.ke_ting_homepod
-      else:
-        - parallel:
-            - data:
-                volume_level: 0.8
-              action: media_player.volume_set
-              target:
-                entity_id: media_player.ke_ting_homepod
-            - data:
-                level: important
-                line: false
-                source: "21B_客廳電風扇異常告警AI (V4.0.0)"
-                version: "{{ automation_version | default('', true) }}"
-                message: "智慧家庭警告: 客廳電風扇電源連線異常，請確認！"
-                title: 智慧家庭告警
-              action: script.notify_dispatch
-            # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
-        - action: script.announce
-          data:
-            level: important
-            repeat_count: 2
-            message: "智慧家庭警告: 客廳電風扇電源連線異常，請確認！"
-        # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
-        - delay:
-            hours: 0
-            minutes: 0
-            seconds: 30
-            milliseconds: 0
-          enabled: true
-        # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
-        - data:
-            volume_level: 0.5
-          action: media_player.volume_set
-          target:
-            entity_id: media_player.ke_ting_homepod
+    # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
+    - action: script.announce
+      data:
+        level: important
+        repeat_count: 2
+        volume: 0.8
+        message: "{{ speak_msg }}"

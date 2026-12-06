@@ -24,13 +24,11 @@
     - {type: washer, x: 560, y: 13, w: 79, h: 47}
     - {type: shelf, x: 595, y: 70, w: 50, h: 125}                        # 縮短，讓出後牆窗戶
     - {type: bucket, x: 30, y: 18, w: 14, h: 14, color: "#e8792b"}       # 鐵捲門旁水龍頭下的橘色水桶
-    # ── 南側（照片）：木製四門衣櫃 + 頂上紙箱、雜物桌、腳踏車、藍綠水桶
+    # ── 南側（照片）：木製四門衣櫃 + 頂上紙箱、雜物桌、藍綠水桶（腳踏車 2026-12-05 依使用者要求移除）
     - {type: wardrobe, x: 124, y: 359, w: 61, h: 145, color: "#8a5a34"}
     - {type: boxes, x: 126, y: 362, w: 57, h: 139, z: 33}
     - {type: table, x: 211, y: 439, w: 90, h: 69, style: wood}
     - {type: boxes, x: 216, y: 446, w: 40, h: 26}                          # 桌上雜物
-    - {type: bike, x: 196, y: 322, w: 92, h: 16, color: "#2f6fb0"}
-    - {type: bike, x: 205, y: 345, w: 88, h: 16, color: "#c23b3b"}
     - {type: bucket, x: 304, y: 412, w: 18, h: 18, color: "#2f7fd0"}
     - {type: bucket, x: 324, y: 414, w: 16, h: 16, color: "#3fa45a"}
     - {type: counter, x: 397, y: 406, w: 58, h: 33}

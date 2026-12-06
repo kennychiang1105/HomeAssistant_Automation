@@ -1,0 +1,18 @@
+# ─────────────────────────────────────────────────────────────
+# 書房感應器右側當機偵測（V4.5，2026-12-05）
+# - 給 08-5N書房感應器右側當機偵測AI 使用：
+#   input_boolean.topfloor_study_pir_right_fault：已判定右側（書房側）疑似當機、已發通知（同一次當機只通知一次；右側恢復感應時自動關閉）。
+#   input_datetime.topfloor_study_pir_right_fault_at：判定當機時，右側最後一次有感應的時間（恢復時計算沒反應多久）。
+# - 不設 initial：HA 重開機後維持原本狀態（SOP-20），重開機後右側恢復感應一樣會自動移除通知。
+# - HomeKit 橋接器採明確清單，不會加入這兩個實體。
+# ─────────────────────────────────────────────────────────────
+input_boolean:
+  topfloor_study_pir_right_fault:
+    name: 頂樓_書房感應器右側疑似當機
+    icon: mdi:motion-sensor-off
+
+input_datetime:
+  topfloor_study_pir_right_fault_at:
+    name: 頂樓_書房感應器右側最後正常時間
+    has_date: true
+    has_time: true

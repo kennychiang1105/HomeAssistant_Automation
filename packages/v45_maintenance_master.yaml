@@ -1,0 +1,18 @@
+# ─────────────────────────────────────────────────────────────
+# 總維修模式（V4.5，2026-12-05）
+# - input_boolean.maintenance_master：打開時由 00-2O總維修模式AI 先記住各維修相關開關原本的狀態，再全部打開：
+#     LINE 測試模式（line_bot_test_mode）、維修廣播關閉（maintenance_broadcast_mute）、緊急三擊維修暫停（emergency_triple_press_pause）、
+#     維護模式（input_datetime.maintenance_until 延到 30 天後）；關閉時全部恢復成打開前的狀態。
+# - input_text.maintenance_master_snapshot：打開前的狀態記憶（JSON），恢復後清空。
+# - 都不設 initial：HA 重開機後維持原狀（SOP-20）。
+# ─────────────────────────────────────────────────────────────
+input_boolean:
+  maintenance_master:
+    name: 總維修模式
+    icon: mdi:tools
+
+input_text:
+  maintenance_master_snapshot:
+    name: 總維修模式｜開啟前狀態記憶
+    max: 255
+    icon: mdi:content-save-cog-outline

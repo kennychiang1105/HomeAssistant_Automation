@@ -128,7 +128,8 @@ def decide_both(sl, sr, min_hazard_flashes=2):
 
 def vision_query(url, jpg, roi, slot):
     """車身框＋畫面上的人＋所有車輛框（同一次 add-on 呼叫）。回傳 (box 或 None, persons 清單, 車輛框清單)。"""
-    q = 'slots=' + ';'.join('%s=%s' % (n, ','.join(str(x) for x in s['body'])) for n, s in roi['slots'].items()) + '&plate=0'
+    # V4.5（2026-12-05）：只用到偵測框，boxes=1 讓 add-on 跳過 CLIP 身分／車型（約省 0.2～0.3 秒）
+    q = 'slots=' + ';'.join('%s=%s' % (n, ','.join(str(x) for x in s['body'])) for n, s in roi['slots'].items()) + '&plate=0&boxes=1'
     req = urllib.request.Request(url.rstrip('/') + '/analyze?' + q, data=jpg, method='POST', headers={'Content-Type': 'image/jpeg'})
     with urllib.request.urlopen(req, timeout=30) as r:
         res = json.loads(r.read().decode())
@@ -142,11 +143,11 @@ def vision_box(url, jpg, roi, slot):
     return vision_query(url, jpg, roi, slot)[0]
 
 
-def vision_people(url, jpg):
+def vision_people(url, jpg, timeout=20):
     """只跑人物偵測（較快），回傳 persons 清單。"""
     req = urllib.request.Request(url.rstrip('/') + '/analyze?slots=front=0,0,1,1&plate=0&persons_only=1', data=jpg, method='POST',
                                  headers={'Content-Type': 'image/jpeg'})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode()).get('persons') or []
 
 

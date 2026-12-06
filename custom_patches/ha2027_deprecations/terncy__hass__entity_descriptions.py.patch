@@ -1,0 +1,38 @@
+--- /homeassistant/custom_components/terncy/hass/entity_descriptions.py.bak_20261205	2026-10-13 15:55:34.880923332 +0800
++++ /homeassistant/custom_components/terncy/hass/entity_descriptions.py	2026-12-05 21:09:52.482214953 +0800
+@@ -32,7 +32,7 @@
+     from homeassistant.helpers.entity import EntityCategory
+ 
+ from homeassistant.helpers.entity import EntityDescription
+-from homeassistant.helpers.typing import StateType, UndefinedType
++from homeassistant.helpers.typing import StateType, Undefined
+ 
+ from ..const import EVENT_ENTITY_BUTTON_EVENTS, HAS_EVENT_PLATFORM
+ 
+@@ -82,7 +82,7 @@
+ @dataclass(frozen=FROZEN_ENTITY_DESCRIPTION, kw_only=True)
+ class TerncyClimateDescription(TerncyEntityDescription, ClimateEntityDescription):
+     PLATFORM: Platform = Platform.CLIMATE
+-    name: str | UndefinedType | None = None
++    name: str | Undefined | None = None
+ 
+ 
+ # endregion
+@@ -93,7 +93,7 @@
+ @dataclass(frozen=FROZEN_ENTITY_DESCRIPTION, kw_only=True)
+ class TerncyCoverDescription(TerncyEntityDescription, CoverEntityDescription):
+     PLATFORM: Platform = Platform.COVER
+-    name: str | UndefinedType | None = None
++    name: str | Undefined | None = None
+ 
+ 
+ # endregion
+@@ -128,7 +128,7 @@
+ class TerncyLightDescription(TerncyEntityDescription, LightEntityDescription):
+     key: str = "light"
+     PLATFORM: Platform = Platform.LIGHT
+-    name: str | UndefinedType | None = None
++    name: str | Undefined | None = None
+     color_mode: ColorMode | None = None
+     supported_color_modes: set[ColorMode] | None = None
+     supported_features: LightEntityFeature = LightEntityFeature(0)

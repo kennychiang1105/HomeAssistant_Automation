@@ -1,0 +1,27 @@
+--- custom_components/xiaomi_miot/core/miio2miot_specs.py	2026-11-14 20:52:32.637861318 +0800
++++ backup_custom_updates_20261114/xiaomi_miot_1.1.5/core/miio2miot_specs.py	2026-10-09 21:50:28.226966703 +0800
+@@ -715,12 +715,23 @@
+             'prop.3.1': {'prop': 'light', 'setter': 'toggle_light', 'format': 'onoff'},
+         },
+     },
++    'lumi.gateway.mitw01': 'lumi.gateway.v3',
+     'lumi.gateway.v3': {
+         # rgb int packs brightness in the upper byte (1..100) and color in the lower 24 bits (RRGGBB).
+         # set_callback keeps the cached rgb in sync after every write, so successive
+         # brightness/color changes preserve each other instead of reading a stale value.
+-        'miio_props': ['rgb', 'illumination'],
++        'miio_props': ['rgb', 'illumination', 'arming', 'alarming_volume'],
+         'miio_specs': {
++            'prop.3.1': {
++                'prop': 'arming',
++                'setter': 'set_arming',
++                'template': '{{ value == "on" or value == "oning" }}',
++                'set_template': '{{ ["on"] if value else ["off"] }}',
++            },
++            'prop.3.2': {
++                'prop': 'alarming_volume',
++                'setter': 'set_alarming_volume',
++            },
+             'prop.4.1': {
+                 'prop': 'rgb',
+                 'setter': 'set_rgb',

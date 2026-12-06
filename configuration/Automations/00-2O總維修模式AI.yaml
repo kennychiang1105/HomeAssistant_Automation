@@ -1,0 +1,122 @@
+# ─────────────────────────────────────────────────────────────
+# 00-2O總維修模式AI (V4.0.0)
+# 相容版本：Helpers V4.1.0（packages/v45_maintenance_master.yaml，已確認）
+# 更新紀錄（統一格式）：
+# - V4.0.0（2026-12-05）：新增「總維修模式」（input_boolean.maintenance_master）。打開時先把各維修相關開關原本的狀態記在
+#           input_text.maintenance_master_snapshot，再全部打開：LINE 測試模式（line_bot_test_mode：LINE 只送測試 ID，不送家人群組）、
+#           維修廣播關閉（maintenance_broadcast_mute：所有廣播不播）、緊急三擊維修暫停（emergency_triple_press_pause：05G 照樣 2 小時自動恢復）、
+#           維護模式（input_datetime.maintenance_until 延到 30 天後：略過連線／斷線類通知）；關閉時全部恢復成打開前的狀態。
+#           開啟期間 HA 通知欄放常駐提醒；HA 重開機後開關與記憶都會保留，提醒重新放上（SOP-20）。
+# ─────────────────────────────────────────────────────────────
+- alias: 00-2O總維修模式AI (V4.0.0)
+  id: ai_00_2o_maintenance_master
+  description: 總維修模式開啟時打開所有維修相關狀態，關閉後恢復原狀
+  mode: queued
+  max: 5
+  variables:
+    automation_version: "V4.0.0"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.maintenance_master
+      from: "off"
+      to: "on"
+      id: master_on
+    - trigger: state
+      entity_id: input_boolean.maintenance_master
+      from: "on"
+      to: "off"
+      id: master_off
+    - trigger: homeassistant
+      event: start
+      id: ha_start
+  actions:
+    - choose:
+        # 打開：先記住原狀，再全部打開
+        - conditions:
+            - condition: trigger
+              id: master_on
+          sequence:
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.maintenance_master_snapshot
+              data:
+                value: >-
+                  {{ {'line': states('input_boolean.line_bot_test_mode'),
+                      'bc': states('input_boolean.maintenance_broadcast_mute'),
+                      'tp': states('input_boolean.emergency_triple_press_pause'),
+                      'until': state_attr('input_datetime.maintenance_until', 'timestamp') | float(0) | round(0)} | to_json }}
+            - action: input_boolean.turn_on
+              target:
+                entity_id:
+                  - input_boolean.line_bot_test_mode
+                  - input_boolean.maintenance_broadcast_mute
+                  - input_boolean.emergency_triple_press_pause
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.maintenance_until
+              data:
+                timestamp: "{{ [state_attr('input_datetime.maintenance_until', 'timestamp') | float(0), as_timestamp(now()) + 30 * 86400] | max | round(0) }}"
+            - action: persistent_notification.create
+              data:
+                notification_id: maintenance_master
+                title: 總維修模式開啟中
+                message: |-
+                  總維修模式從 {{ as_local(states.input_boolean.maintenance_master.last_changed).strftime('%m/%d %H:%M') }} 開啟中：
+                  ・LINE 測試模式：LINE 只送測試 ID，不送家人群組
+                  ・維修廣播關閉：所有廣播都不播（含地震、保全、緊急）
+                  ・緊急三擊維修暫停：實體開關連點三下不會啟動緊急模式（2 小時後自動恢復）
+                  ・維護模式：略過連線／斷線類的一般與重要通知
+                  維修完成後到自動化管理面板關閉「總維修模式」，以上會恢復成開啟前的狀態。
+        # 關閉：恢復成打開前的狀態
+        - conditions:
+            - condition: trigger
+              id: master_off
+          sequence:
+            # 記憶是 JSON 文字；在同一個樣板裡解析（變數會被 HA 自動轉成物件，不能再當文字切）
+            - variables:
+                snap: >-
+                  {% set r = states('input_text.maintenance_master_snapshot') | trim %}
+                  {{ r | from_json if r[:1] == '{' else {} }}
+                old_until: "{{ snap.get('until', 0) | float(0) if snap is mapping else 0 }}"
+            - action: "input_boolean.turn_{{ 'on' if (snap is mapping and snap.get('line') == 'on') else 'off' }}"
+              target:
+                entity_id: input_boolean.line_bot_test_mode
+            - action: "input_boolean.turn_{{ 'on' if (snap is mapping and snap.get('bc') == 'on') else 'off' }}"
+              target:
+                entity_id: input_boolean.maintenance_broadcast_mute
+            - action: "input_boolean.turn_{{ 'on' if (snap is mapping and snap.get('tp') == 'on') else 'off' }}"
+              target:
+                entity_id: input_boolean.emergency_triple_press_pause
+            # 維護模式：恢復成原本的結束時間（原本還沒到期就繼續維護到那時，已過期＝維護結束）；沒有記憶就立即結束
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.maintenance_until
+              data:
+                timestamp: "{{ (old_until if old_until > 0 else as_timestamp(now()) - 60) | round(0) }}"
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.maintenance_master_snapshot
+              data:
+                value: ""
+            - action: persistent_notification.dismiss
+              data:
+                notification_id: maintenance_master
+        # HA 重開機：仍在總維修模式就把提醒放回去
+        - conditions:
+            - condition: trigger
+              id: ha_start
+            - condition: state
+              entity_id: input_boolean.maintenance_master
+              state: "on"
+          sequence:
+            - action: persistent_notification.create
+              data:
+                notification_id: maintenance_master
+                title: 總維修模式開啟中
+                message: |-
+                  總維修模式從 {{ as_local(states.input_boolean.maintenance_master.last_changed).strftime('%m/%d %H:%M') }} 開啟中：
+                  ・LINE 測試模式：LINE 只送測試 ID，不送家人群組
+                  ・維修廣播關閉：所有廣播都不播（含地震、保全、緊急）
+                  ・緊急三擊維修暫停：實體開關連點三下不會啟動緊急模式（2 小時後自動恢復）
+                  ・維護模式：略過連線／斷線類的一般與重要通知
+                  維修完成後到自動化管理面板關閉「總維修模式」，以上會恢復成開啟前的狀態。

@@ -1,0 +1,31 @@
+--- /homeassistant/custom_components/terncy/core/gateway.py.bak_20261205	2026-10-13 15:55:34.880505470 +0800
++++ /homeassistant/custom_components/terncy/core/gateway.py	2026-12-05 21:09:52.483919021 +0800
+@@ -27,7 +27,7 @@
+ else:
+     from homeassistant.helpers.entity import DeviceInfo
+ 
+-from homeassistant.helpers.typing import UNDEFINED
++from homeassistant.helpers.typing import Undefined
+ from terncy import Terncy
+ from terncy.event import Connected, Disconnected, EventMessage
+ 
+@@ -530,16 +530,16 @@
+ 
+         did = device_data["id"]
+         sw_version = (
+-            str(device_data.get("version")) if "version" in device_data else UNDEFINED
++            str(device_data.get("version")) if "version" in device_data else Undefined
+         )
+         hw_version = (
+             str(device_data.get("hwVersion"))
+             if "hwVersion" in device_data
+-            else UNDEFINED
++            else Undefined
+         )
+         online = device_data.get("online", True)
+ 
+-        suggested_area = UNDEFINED
++        suggested_area = Undefined
+ 
+         if device_room := device_data.get("room"):
+             if device_room_name := self.room_data.get(device_room):

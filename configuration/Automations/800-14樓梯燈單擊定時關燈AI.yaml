@@ -1,6 +1,7 @@
 # ──────────────────────────────────────────────
-# 800-開關系列-14 樓梯燈單擊定時3分鐘關燈、雙擊常開AI (V4.2.2)
+# 800-開關系列-14 樓梯燈單擊定時3分鐘關燈、雙擊常開AI (V4.2.5)
 # 更新紀錄：
+# - V4.2.5（2026-12-06，V4.5）：防下樓「手動開啟（直到關閉）」（input_boolean.anti_down_manual）開著時，客廳主開關下1 雙擊同樣不開二三樓樓梯燈。
 # - V4.2.4（2026-11-08）：四樓樓梯燈若是頂樓感應開的（topfloor_0fb7_auto 為 on），倒數到時不關它、交給頂樓感應，只關其他樓梯燈。
 # - V4.2.3（2026-10-31）：14（二三樓樓梯燈）防下樓期間（binary_sensor.anti_down_window 為 on）客廳主開關下1 雙擊不再開燈；雙擊下3 解除防下樓或時段結束即恢復。
 # - V4.2.2（2026-10-23）：依 SOP-20 新增 HA 重啟接手（ha_start）：重啟 1 分鐘後若燈仍亮著且非常開模式，重新進入 3 分鐘關燈倒數，避免重啟中斷倒數導致樓梯燈常亮。
@@ -23,7 +24,7 @@
 #   light_off     （只有四樓）燈泡關掉時，清除這支自動化打開的常開旗標
 # ──────────────────────────────────────────────
 - id: ai_800_13_san_lou_xia_3_timed_off
-  alias: 800-開關系列-14 二三樓樓梯燈（三樓開關下3單擊／客廳主開關下1雙擊）-定時3分鐘關燈、雙擊常開AI (V4.2.3)
+  alias: 800-開關系列-14 二三樓樓梯燈（三樓開關下3單擊／客廳主開關下1雙擊）-定時3分鐘關燈、雙擊常開AI (V4.2.5)
   description: >
     單擊（或客廳主開關下1 雙擊）後 3 分鐘自動關燈；雙擊同一顆按鈕＝常開（開燈、不自動關）。9A 常開、9B 全開一段時間執行中時不關（原本功能優先）。
     倒數中再單擊把燈關掉會取消倒數；倒數中又開燈則重新計時。
@@ -62,7 +63,7 @@
                and (as_timestamp(now()) - as_timestamp(trigger.to_state.state, 0)) < 5) }}
     - alias: "V4.2.3 防下樓期間，客廳主開關下1 雙擊不開二三樓樓梯燈（其他按鈕不受影響）"
       condition: template
-      value_template: "{{ not (trigger.id == 'double_on' and is_state('binary_sensor.anti_down_window', 'on')) }}"
+      value_template: "{{ not (trigger.id == 'double_on' and (is_state('binary_sensor.anti_down_window', 'on') or is_state('input_boolean.anti_down_manual', 'on'))) }}"
   actions:
     - choose:
         - alias: "HA 重新啟動：等 1 分鐘，燈若已關閉或處於常開則結束"

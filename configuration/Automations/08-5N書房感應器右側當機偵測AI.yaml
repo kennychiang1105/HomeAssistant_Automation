@@ -1,0 +1,148 @@
+# ─────────────────────────────────────────────────────────────
+# 08-5N書房感應器右側當機偵測AI (V4.0.0)
+# 相容版本：Helpers V4.5（packages/v45_study_pir_watch.yaml）
+# 更新紀錄（統一格式）：
+# - V4.0.0（2026-12-05）：新增。書房感應開關（TERNCY-PP01）右側（書房側）PIR 偶爾會「當機」：裝置沒有離線、左側與照度都正常，
+#           只有右側不再回報（11-10 23:54～11-12 23:18 約 47 小時、12-04 20:23～12-05 23:23 約 27 小時），期間坐在書房燈會被無人檢查關掉。
+#           判斷：攝影機書房門口跨線（input_datetime.topfloor_studyroom_line_last_triggered 更新）時，右側在跨線前 30 秒到後 2 分鐘都沒有感應，
+#           且左側 PIR 或攝影機同時有看到人 → 判定疑似當機，發 HA 通知（一般級、不發 LINE），同一次當機只通知一次（input_boolean.topfloor_study_pir_right_fault）。
+#           右側恢復感應 → 自動移除通知，並發一則資訊級「已恢復」（含沒反應多久）。
+#           40 天紀錄回測：354 次有效跨線只有 2 次右側沒感應，正好是上述兩次當機（沒有誤報）。
+#           排除：HA 重開機／自動化重載 3 分鐘內、跨線時間戳是重開機還原值、右側無法使用、整合剛重載（右側 3 分鐘內由無法使用恢復）、維護模式期間。
+# ─────────────────────────────────────────────────────────────
+- alias: 08-5N書房感應器右側當機偵測AI (V4.0.0)
+  id: ai_08_5n_study_pir_right_watch
+  description: >-
+    攝影機書房門口跨線時，書房感應開關右側（書房側）前 30 秒到後 2 分鐘都沒有感應、但左側 PIR 或攝影機有看到人 → 判定右側疑似當機，
+    發 HA 通知（不發 LINE），同一次當機只通知一次；右側恢復感應時自動移除通知並發資訊級恢復通知。
+  mode: queued
+  max: 3
+  max_exceeded: silent
+  variables:
+    automation_version: "V4.0.0"
+    src_full: "08-5N書房感應器右側當機偵測AI (V4.0.0)"
+    alert_title: 頂樓書房感應器右側沒反應
+    # 與 script.notify_dispatch 的 notification_id（來源_等級_標題）一致，恢復時用來移除
+    alert_nid: "08-5N書房感應器右側當機偵測AI_general_頂樓書房感應器右側沒反應"
+  triggers:
+    - trigger: state
+      entity_id: input_datetime.topfloor_studyroom_line_last_triggered
+      id: study_line
+    - trigger: state
+      entity_id: binary_sensor.shu_fang_gan_ying_kai_guan_motion_right
+      from: "off"
+      to: "on"
+      id: right_on
+  conditions:
+    - condition: template
+      alias: "恢復：已通知當機才處理／跨線：剛發生、尚未通知、非維護期間、右側可用、HA 已啟動 3 分鐘"
+      value_template: >-
+        {%- set t0 = now().timestamp() -%}
+        {%- if trigger.id == 'right_on' -%}
+          {{ is_state('input_boolean.topfloor_study_pir_right_fault', 'on') }}
+        {%- else -%}
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable']
+             and trigger.to_state.state not in ['unknown', 'unavailable']
+             and (t0 - as_timestamp(trigger.to_state.state, 0)) | abs < 60
+             and (t0 - as_timestamp(this.last_changed if (this is mapping and this.last_changed is defined) else 0, 0)) > 180
+             and is_state('input_boolean.topfloor_study_pir_right_fault', 'off')
+             and is_state('binary_sensor.maintenance_active', 'off')
+             and states('binary_sensor.shu_fang_gan_ying_kai_guan_motion_right') in ['on', 'off'] }}
+        {%- endif -%}
+  actions:
+    - choose:
+        # ── 右側恢復感應：移除當機通知、發恢復通知 ──
+        - conditions:
+            - condition: trigger
+              id: right_on
+          sequence:
+            - variables:
+                ok_ts: "{{ as_timestamp(states('input_datetime.topfloor_study_pir_right_fault_at'), 0) }}"
+                dur_s: "{{ (now().timestamp() - ok_ts) if ok_ts > 0 else 0 }}"
+                dur_txt: >-
+                  {%- if dur_s >= 3600 -%}約 {{ (dur_s / 3600) | round(1) }} 小時{%- else -%}約 {{ (dur_s / 60) | round(0) | int }} 分鐘{%- endif -%}
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.topfloor_study_pir_right_fault
+            - action: persistent_notification.dismiss
+              data:
+                notification_id: "{{ alert_nid }}"
+            - action: script.notify_dispatch
+              data:
+                level: info
+                line: false
+                source: "{{ src_full }}"
+                version: "{{ automation_version }}"
+                title: 頂樓書房感應器右側已恢復
+                message: |-
+                  書房感應開關右側（書房側）已恢復感應
+                  恢復時間：{{ now().strftime('%m/%d %H:%M') }}
+                  {% if ok_ts > 0 %}沒反應期間：{{ dur_txt }}（從 {{ ok_ts | timestamp_custom('%m/%d %H:%M') }} 起）{% endif %}
+      # ── 書房門口跨線：檢查右側有沒有感應 ──
+      default:
+        - variables:
+            t0: "{{ now().timestamp() }}"
+            cross_ts: "{{ as_timestamp(trigger.to_state.state, 0) if (trigger is defined and trigger.to_state is defined and trigger.to_state) else now().timestamp() }}"
+            r_last: "{{ as_timestamp(states('input_datetime.topfloor_pir_right_last'), 0) }}"
+            r_chg: "{{ as_timestamp(states.binary_sensor.shu_fang_gan_ying_kai_guan_motion_right.last_changed, 0) }}"
+            pre_ok: "{{ is_state('binary_sensor.shu_fang_gan_ying_kai_guan_motion_right', 'on') or (t0 - r_last) <= 30 }}"
+            # 右側每次 on 約 2 秒就 off；off 的時間比最後一次 on 晚超過 10 秒＝不是正常 on→off，是剛由無法使用恢復（整合重載）
+            just_reloaded: "{{ (t0 - r_chg) < 180 and (r_chg - r_last) > 10 }}"
+        - condition: template
+          alias: "右側跨線前 30 秒內沒有感應，且整合不是剛重載"
+          value_template: "{{ not pre_ok and not just_reloaded }}"
+        - wait_for_trigger:
+            - trigger: state
+              entity_id: binary_sensor.shu_fang_gan_ying_kai_guan_motion_right
+              to: "on"
+            - trigger: state
+              entity_id: binary_sensor.shu_fang_gan_ying_kai_guan_motion_right
+              to:
+                - unavailable
+                - unknown
+          timeout: "00:02:00"
+          continue_on_timeout: true
+        - condition: template
+          alias: "2 分鐘內右側都沒有感應（也沒有變成無法使用）"
+          value_template: "{{ wait.trigger is none }}"
+        - variables:
+            t1: "{{ now().timestamp() }}"
+            l_last: "{{ as_timestamp(states('input_datetime.topfloor_pir_left_last'), 0) }}"
+            c_chg: "{{ as_timestamp(states.binary_sensor.wu_lou_she_ying_ji_person_detected.last_changed, 0) }}"
+            l_seen: "{{ is_state('binary_sensor.shu_fang_gan_ying_kai_guan_motion_left', 'on') or (t1 - l_last) <= 160 }}"
+            c_seen: "{{ is_state('binary_sensor.wu_lou_she_ying_ji_person_detected', 'on') or (t1 - c_chg) <= 160 }}"
+            ev_txt: "{{ ('左側感應' if l_seen else '') ~ ('與' if (l_seen and c_seen) else '') ~ ('攝影機' if c_seen else '') }}"
+        - condition: template
+          alias: "左側 PIR 或攝影機同時有看到人（排除攝影機跨線雜訊）"
+          value_template: "{{ l_seen or c_seen }}"
+        - condition: state
+          alias: "等待期間沒有被其他執行判定過"
+          entity_id: input_boolean.topfloor_study_pir_right_fault
+          state: "off"
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.topfloor_study_pir_right_fault
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.topfloor_study_pir_right_fault_at
+          data:
+            timestamp: "{{ r_last if r_last > 0 else cross_ts }}"
+        - action: script.notify_dispatch
+          data:
+            level: general
+            line: false
+            source: "{{ src_full }}"
+            version: "{{ automation_version }}"
+            title: "{{ alert_title }}"
+            message: |-
+              書房感應開關右側（書房側）疑似當機
+              跨線時間：{{ cross_ts | timestamp_custom('%H:%M') }}（{{ ev_txt }}有看到人）
+              跨線前後 2 分鐘右側都沒有感應
+              右側最後一次有感應：{{ r_last | timestamp_custom('%m/%d %H:%M') if r_last > 0 else '不明' }}
+
+              影響：
+              坐在書房時書房燈可能被自動關掉（無人檢查只看右側感應）
+
+              ※ 可把書房感應開關的電池拔出約 10 秒再裝回（目前電量 {{ states('sensor.shu_fang_gan_ying_kai_guan_battery') }}%）
+              ※ 右側恢復感應後，這則通知會自動移除

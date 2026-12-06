@@ -1,0 +1,35 @@
+# ─────────────────────────────────────────────────────────────
+# 104-7車庫攝影機跨線記錄AI (V1.0.0)
+# 相容版本：Helpers V4.1.0（已確認）
+# 更新紀錄（統一格式）：
+# - V1.0.0（2026-12-05）：新增。UniFi Protect 警報管理員對車庫攝影機設了跨線規則，觸發時打 HA webhook garageinline（進）／garageoutline（出），
+#           但 HA 沒有對應的 webhook，日誌一直出現「Received message for unregistered webhook」（12-05 15:56 停車時連續出現）。
+#           現在接收下來，只寫活動紀錄並送出事件 garage_line_cross（direction: in／out），供之後的車庫判斷當佐證；不開關任何設備、不發通知。
+# ─────────────────────────────────────────────────────────────
+- alias: 104-7車庫攝影機跨線記錄AI (V1.0.0)
+  id: ai_104_7_garage_line_cross_log
+  description: 接收 UniFi Protect 車庫攝影機跨線 webhook（garageinline／garageoutline），寫活動紀錄並送出 garage_line_cross 事件。只記錄，不控制設備。
+  mode: queued
+  max: 10
+  variables:
+    automation_version: "V1.0.0"
+  triggers:
+    - trigger: webhook
+      webhook_id: garageinline
+      allowed_methods: [POST, PUT, GET]
+      local_only: true
+      id: in
+    - trigger: webhook
+      webhook_id: garageoutline
+      allowed_methods: [POST, PUT, GET]
+      local_only: true
+      id: out
+  actions:
+    - event: garage_line_cross
+      event_data:
+        direction: "{{ trigger.id }}"
+    - action: logbook.log
+      data:
+        name: 車庫攝影機跨線
+        message: "{{ '有人／車往車庫內跨線（進）' if trigger.id == 'in' else '有人／車往車庫外跨線（出）' }}"
+        entity_id: cover.garage

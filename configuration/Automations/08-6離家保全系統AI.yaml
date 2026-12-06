@@ -5,17 +5,18 @@
 # - V4.0.0：全家不在改用 person.kenny／iris／jerry／elay 判斷（Jerry 含兩支手機；Elay＝iPhone 16 Pro Max）。
 # - V4.0.0：（舊）全家不在的判斷把 Iris 手機改成現行實體 device_tracker.iphone13promaxiris（舊的 iphone_13_pro_max_iris_2 已不存在，條件會報 unknown entity 導致本自動化無法執行）。
 # 更新紀錄（統一格式）：
+# - V4.0.1（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🚪🚗）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # - V3.0：統一命名規範、欄位標準化與通知標題版本同步。
 # - V3.1：移除已下線 TV remote 裝置依賴，避免 Unknown entity 導致設定失敗。
 # ─────────────────────────────────────────────────────────────
-- alias: 08-6離家保全系統AI (V4.0.0)
+- alias: 08-6離家保全系統AI (V4.0.1)
   id: ai_away_security_system
   description: "當所有成員離家後，監控鐵門與門鎖狀態，異常時觸發告警與通知。"
   mode: single
 
   variables:
-    automation_version: "V4.0.0"
+    automation_version: "V4.0.1"
     helpers_compat: "Helpers V3.0"
     notif_title_base: "【離家保全系統 {{ automation_version }}】"
     notif_title_important: >-
@@ -142,7 +143,7 @@
                       then:
                         - service: script.send_line_to_user
                           data:
-                            source: "08-6離家保全系統AI (V4.0.0)"
+                            source: "08-6離家保全系統AI (V4.0.1)"
                             user_id: "{{ line_bot_target_user_id }}"
                             payload: >-
                               {% set scene_raw = states('sensor.aqaradang_qian_qing_jing')|string %}
@@ -158,11 +159,11 @@
                                   ~ "\n目前情境：" ~ scene_safe
                                 )}
                               ] %}
-                              {{ messages | tojson }}
+                              {{ messages | to_json }}
                     - data:
                         level: emergency
                         line: false
-                        source: "08-6離家保全系統AI (V4.0.0)"
+                        source: "08-6離家保全系統AI (V4.0.1)"
                         version: "{{ automation_version | default('', true) }}"
                         message: |-
                           保全系統警告（離家保全 {{ automation_version }}）:
@@ -277,7 +278,7 @@
                                       action: automation.trigger
                                     - action: script.send_line_to_user
                                       data:
-                                        source: "08-6離家保全系統AI (V4.0.0)"
+                                        source: "08-6離家保全系統AI (V4.0.1)"
                                         user_id: "{{ earthquake_admin_user_id }}"
                                         payload: >-
                                           {{
@@ -379,7 +380,7 @@
                       then:
                         - service: script.send_line_to_user
                           data:
-                            source: "08-6離家保全系統AI (V4.0.0)"
+                            source: "08-6離家保全系統AI (V4.0.1)"
                             user_id: "{{ line_bot_target_user_id }}"
                             payload: >-
                               {% set scene_raw = states('sensor.aqaradang_qian_qing_jing')|string %}
@@ -395,11 +396,11 @@
                                   ~ "\n目前情境：" ~ scene_safe
                                 )}
                               ] %}
-                              {{ messages | tojson }}
+                              {{ messages | to_json }}
                     - data:
                         level: emergency
                         line: false
-                        source: "08-6離家保全系統AI (V4.0.0)"
+                        source: "08-6離家保全系統AI (V4.0.1)"
                         version: "{{ automation_version | default('', true) }}"
                         message: |-
                           保全系統警告（離家保全 {{ automation_version }}）:
@@ -514,7 +515,7 @@
                                       action: automation.trigger
                                     - action: script.send_line_to_user
                                       data:
-                                        source: "08-6離家保全系統AI (V4.0.0)"
+                                        source: "08-6離家保全系統AI (V4.0.1)"
                                         user_id: "{{ earthquake_admin_user_id }}"
                                         payload: >-
                                           {{
@@ -616,7 +617,7 @@
                       then:
                         - service: script.send_line_to_user
                           data:
-                            source: "08-6離家保全系統AI (V4.0.0)"
+                            source: "08-6離家保全系統AI (V4.0.1)"
                             user_id: "{{ line_bot_target_user_id }}"
                             payload: >-
                               {% set scene_raw = states('sensor.aqaradang_qian_qing_jing')|string %}
@@ -632,11 +633,11 @@
                                   ~ "\n目前情境：" ~ scene_safe
                                 )}
                               ] %}
-                              {{ messages | tojson }}
+                              {{ messages | to_json }}
                     - data:
                         level: emergency
                         line: false
-                        source: "08-6離家保全系統AI (V4.0.0)"
+                        source: "08-6離家保全系統AI (V4.0.1)"
                         version: "{{ automation_version | default('', true) }}"
                         message: |-
                           保全系統警告（離家保全 {{ automation_version }}）:
@@ -751,7 +752,7 @@
                                       action: automation.trigger
                                     - action: script.send_line_to_user
                                       data:
-                                        source: "08-6離家保全系統AI (V4.0.0)"
+                                        source: "08-6離家保全系統AI (V4.0.1)"
                                         user_id: "{{ earthquake_admin_user_id }}"
                                         payload: >-
                                           {{
