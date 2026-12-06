@@ -1,0 +1,21 @@
+--- /homeassistant/custom_components/tapo/hub/climate.py.bak_20261205	2026-10-20 21:57:56.197590676 +0800
++++ /homeassistant/custom_components/tapo/hub/climate.py	2026-12-05 21:09:52.485906608 +0800
+@@ -56,15 +56,15 @@
+         return self.device.range_control_temperature[1]
+ 
+     @property
+-    def current_temperature(self) -> float | None:
++    def native_current_temperature(self) -> float | None:
+         return self.device.temperature
+ 
+     @property
+-    def target_temperature(self) -> float | None:
++    def native_target_temperature(self) -> float | None:
+         return self.device.target_temperature
+ 
+     @property
+-    def temperature_unit(self) -> Optional[str]:
++    def native_temperature_unit(self) -> Optional[str]:
+         if self.device.temperature_unit == TemperatureUnit.CELSIUS:
+             return UnitOfTemperature.CELSIUS
+         elif self.device.temperature_unit == TemperatureUnit.FAHRENHEIT:

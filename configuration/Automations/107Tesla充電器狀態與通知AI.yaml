@@ -3,6 +3,7 @@
 # 107Tesla充電器狀態與通知AI (V4.3.2)
 # 相容版本：Helpers V3.21.1（已確認）
 # 更新紀錄（統一格式）：
+# - V4.3.3（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🧪🚨）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.3.2（2026-11-19，V4.5 待發布）：充電樁離線再回來（狀態 unavailable→充電中）不再重發「開始充電」通知。11-19 04:58 充電樁斷線約 2.5 分鐘，05:00:49 回來時狀態從 unavailable 變 charging_reduced，被當成新的開始充電，
 #           和 23:59 那則重複。現在這條「從 unknown／unavailable 開始充電」的路徑，必須是這次插槍後還沒充過電才通知（拔槍重插會由 107B 更新插槍時間，仍會通知）。
 # - V4.3.1（2026-11-06）：開始充電通知的車名改等車輛鎖定確認（最多 90 秒）再取，避免 Tesla 以 charging_reduced 開始時被先驗誤判成 Luxgen（11-06 05:17 Tesla 充電被通知成 Luxgen）。
@@ -34,7 +35,7 @@
 # - V3.0：功能版。新增 Tesla/Luxgen 充電狀態 HomeKit helper 與開始/完成/未充通知（系統+LINE 分級）。
 # ─────────────────────────────────────────────────────────────
 
-- alias: 107Tesla充電器狀態與通知AI (V4.3.2)
+- alias: 107Tesla充電器狀態與通知AI (V4.3.3)
   id: ai_107_tesla_charger_status_notify
   description: >-
     Tesla 充電樁狀態映射（含 Luxgen/Tesla 充電判斷）與通知。
@@ -43,7 +44,7 @@
   mode: queued
   max: 20
   variables:
-    automation_version: "V4.3.2"
+    automation_version: "V4.3.3"
     line_bot_target_user_id: "{{ states('sensor.line_bot_target_user_id') }}"
     line_title_general: "【家用充電器系統AI ({{ automation_version }})】\n一般 General 🪧"
     line_title_important: "【家用充電器系統AI ({{ automation_version }})】\n重要 Important ⚠️"
@@ -483,7 +484,7 @@
                               {'type':'text','text':line_title_important},
                               {'type':'text','text':'🚨 充電器狀態異常\n說明：充電樁回報異常（error），請儘速檢查設備與供電連線'},
                               {'type':'text','text':'補充資訊：\n目前狀態：' ~ charger_status ~ '\n通知時間：' ~ now_time}
-                            ] | tojson }}
+                            ] | to_json }}
               default:
                 - service: script.notify_dispatch
                   data:
@@ -639,7 +640,7 @@
                               {'type':'text','text':line_title_general},
                               {'type':'text','text': '🧪 充電通知測試訊息\n充電車輛：' ~ vehicle_name ~ '\n測試時間：' ~ now_time},
                               {'type':'text','text': '其他資訊：\n目前狀態：' ~ charger_status ~ '\n手把溫度：' ~ handle_temp ~ '°C\nMCU溫度：' ~ mcu_temp ~ '°C\nPCB溫度：' ~ pcb_temp ~ '°C'}
-                            ] | tojson }}
+                            ] | to_json }}
               default:
                 - service: script.notify_dispatch
                   data:

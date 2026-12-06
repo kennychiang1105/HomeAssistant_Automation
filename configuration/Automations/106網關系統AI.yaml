@@ -3,6 +3,7 @@
 # 106網關系統AI (V4.1.5)
 # 相容版本：Helpers V3.16（已確認）
 # 更新紀錄（統一格式）：
+# - V4.1.6（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🚨）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.2.3（2026-10-25）：網關同步鎖期間（input_datetime.gateway_sync_lock_until，106C 解除流程）略過觸發，避免和 106C、106D、Apple 家庭回送來回改開關與網關。
 # - V4.1.5（2026-10-11）：① 移除「自動化重載（automation_reloaded）」觸發：重載時情境開關沒有變，不需要重送警戒指令（原本每次重載都會對實體網關重送 arm_home／away／night，
 #           2026-10-11 一天內已送出 29 次）；HA 啟動與 5 個情境開關變成開仍會同步。② HA 啟動時若實體網關正在「警報中／倒數中」，不覆蓋它（略過這次同步）。
@@ -15,7 +16,7 @@
 # - V3.1：功能版；接管舊版 106 網關同步邏輯，將異常攔截、常規同步、解除歸位與無情境歸位合併至單一 choose 分流，避免 Race Condition。
 # - V3.0：統一命名規範、欄位標準化與通知標題版本同步。
 # ─────────────────────────────────────────────────────────────
-- alias: 106網關系統AI (V4.1.5)
+- alias: 106網關系統AI (V4.1.6)
   id: ai_gateway_anomaly_guard
   description: 保全情境重置、網關同步與異常防禦
   mode: restart
@@ -33,7 +34,7 @@
       event: start
 
   variables:
-    automation_version: "V4.1.5"
+    automation_version: "V4.1.6"
     helpers_compat: "Helpers V3.16"
     alarm_entity: alarm_control_panel.54ef44cf58f9_alarm
     notif_title_base: "【保全告警系統 {{ automation_version }}】"
@@ -120,7 +121,7 @@
                                 {"type":"text","text": "⚠️ 保全系統偵測到多個情境同時開啟。\n目前狀態：" ~ aqara_active_labels},
                                 {"type":"text","text": "系統已改由在家情境接管，並同步網關回到在家警戒。"}
                               ] %}
-                              {{ messages | tojson }}
+                              {{ messages | to_json }}
                       else:
                         - service: script.notify_dispatch
                           data:

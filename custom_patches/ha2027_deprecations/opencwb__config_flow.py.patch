@@ -1,0 +1,10 @@
+--- /homeassistant/custom_components/opencwb/config_flow.py.bak_20261205	2026-10-20 21:39:36.463086365 +0800
++++ /homeassistant/custom_components/opencwb/config_flow.py	2026-12-05 21:09:52.477168138 +0800
+@@ -33,7 +33,6 @@
+     """Config flow for OpenCWB."""
+ 
+     VERSION = CONFIG_FLOW_VERSION
+-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
+ 
+     @staticmethod
+     @callback

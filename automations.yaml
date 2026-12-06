@@ -1205,8 +1205,8 @@
       'event_type') != 'long_press' or (now() - states[btn].last_updated).total_seconds()
       > 0.5 }}\n{% else %}\n  true\n{% endif %}"
   - condition: template
-    alias: V4.3.10 防下樓期間，4 個按鈕（客廳主開關下1、三樓上2／下2、四樓下2）單擊都不開全部樓梯燈；雙擊下3 解除或時段結束即恢復
-    value_template: '{{ not is_state(''binary_sensor.anti_down_window'', ''on'') }}'
+    alias: V4.3.11 防下樓期間（含手動開啟直到關閉），4 個按鈕（客廳主開關下1、三樓上2／下2、四樓下2）單擊都不開全部樓梯燈；雙擊下3 解除、時段結束或手動關閉即恢復
+    value_template: '{{ not (is_state(''binary_sensor.anti_down_window'', ''on'') or is_state(''input_boolean.anti_down_manual'', ''on'')) }}'
   actions:
   - action: script.stage_scene
     data:

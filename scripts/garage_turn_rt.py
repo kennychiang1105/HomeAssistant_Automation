@@ -8,6 +8,10 @@
 V4.4.2（2026-11-11）：拿掉「整台車一起變色不算」——白色車身會被自己的方向燈照成橘色、整台車跟著燈一亮一暗，11-11 09:28 真的方向燈因此被擋掉、閃了 11 秒沒偵測到
 （鐵門最後是車牌辨識開的）；這道防護在 13 段回放裡沒有擋下任何誤判（誤判都是「連續 3 輪」擋掉的）。參考區序列仍然記錄，只供診斷。
 「車外還有人」不在這裡擋，交給 HA 開門前的 script.garage_board_check（人在車旁上車時方向燈也會亮，這裡擋掉會連真的出門一起漏掉）。
+V4.5（2026-12-05）：①車身框更新改用 add-on 的 boxes=1（只要偵測框、不跑 CLIP 身分／車型）＋prio=low（低優先，其他分析在排隊時讓位）＋wait=5
+（排不到就這輪略過，不再卡住 add-on）。原本每 0.7 秒一次完整分析、最長連續 45 秒，add-on 一次只做一件事，車輛畫面分析／樓梯口人流排隊超過 20 秒
+逾時（12-05 15:56～16:04 每 45 秒一次 BrokenPipe），停車時車位更新慢。②串流卡住時最晚 --max＋5 秒強制結束 ffmpeg（12-05 一次超過 HA 60 秒上限被砍）；
+偵測到後補看人數的呼叫逾時 20→8 秒。
 
 用法（HA shell_command，最長約 45 秒，偵測到就提早結束）：
   garage_turn_rt.py --url rtsp://127.0.0.1:18554/<stream> --vision http://local-garage-vision:8099 --max 45
@@ -77,9 +81,10 @@ def slot_of(box, roi):
 
 def vision_all(url, jpg, roi):
     """一次 add-on 呼叫：回傳 (車輛框清單 [(slot, box)], persons, 所有車輛框)。"""
-    q = 'slots=' + ';'.join('%s=%s' % (n, ','.join(str(x) for x in s['body'])) for n, s in roi['slots'].items()) + '&plate=0'
+    # V4.5：boxes=1 只要偵測框（不跑 CLIP）、prio=low 讓其他分析先做、wait=5 排不到就回 503（這輪略過）
+    q = 'slots=' + ';'.join('%s=%s' % (n, ','.join(str(x) for x in s['body'])) for n, s in roi['slots'].items()) + '&plate=0&boxes=1&prio=low&wait=5'
     req = urllib.request.Request(url.rstrip('/') + '/analyze?' + q, data=jpg, method='POST', headers={'Content-Type': 'image/jpeg'})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=10) as r:
         res = json.loads(r.read().decode())
     out = []
     for n, s in (res.get('slots') or {}).items():
@@ -263,6 +268,16 @@ def run(src, vision, max_s, live, stop_first, front_hazard_strict=False):
 
     if live and vision:
         threading.Thread(target=worker, daemon=True).start()
+    if live:
+        # V4.5：串流卡住時 stdout.read 會一直等，迴圈裡的時間檢查跑不到；最晚 max＋5 秒強制結束 ffmpeg（HA shell_command 上限 60 秒）
+        def _kill():
+            try:
+                proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
+        guard = threading.Timer(max_s + 5, _kill)
+        guard.daemon = True
+        guard.start()
     size, n, t0, dets_out = W * H * 3, 0, time.time(), []
     try:
         while True:
@@ -285,7 +300,7 @@ def run(src, vision, max_s, live, stop_first, front_hazard_strict=False):
                 people, pconf = an.people, an.people_conf
                 if vision and live:
                     try:                      # 偵測到才補看現在這一幀，人數取較多者（和短片分析一致）
-                        last = outside_people(vision_people(vision, to_jpg(frame)), an.vboxes)
+                        last = outside_people(vision_people(vision, to_jpg(frame), timeout=8), an.vboxes)
                         if people is None or len(last) > people:
                             people, pconf = len(last), [round(p.get('conf', 0), 2) for p in last]
                     except Exception:  # noqa: BLE001

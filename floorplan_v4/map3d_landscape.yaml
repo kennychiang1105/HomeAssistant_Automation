@@ -233,18 +233,6 @@ floors:
       y: 446
       w: 40
       h: 26
-    - type: bike
-      x: 196
-      y: 322
-      w: 92
-      h: 16
-      color: '#2f6fb0'
-    - type: bike
-      x: 205
-      y: 345
-      w: 88
-      h: 16
-      color: '#c23b3b'
     - type: bucket
       x: 304
       y: 412

@@ -1,0 +1,10 @@
+--- /homeassistant/custom_components/tapo/config_flow.py.bak_20261205	2026-10-20 21:57:56.196861158 +0800
++++ /homeassistant/custom_components/tapo/config_flow.py	2026-12-05 21:09:52.478652506 +0800
+@@ -98,7 +98,6 @@
+     """Handle a config flow for tapo."""
+ 
+     VERSION = 8
+-    CONNECTION_CLASS = config_entries.CONN_CLASS_LOCAL_POLL
+ 
+     def __init__(self) -> None:
+         super().__init__()

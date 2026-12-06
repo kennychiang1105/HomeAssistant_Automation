@@ -5,6 +5,11 @@ POST /analyze?slots=front=x0,y0,x1,y1;back=...   body=JPEG  → 每個車位的�
      （V0.2.0）回傳多一個 plates（整張畫面讀到的車牌）與每車位的 plate（RapidOCR；plate=0 可關閉）
      （V0.4.0）occ=1：每車位多回傳 occ（有車機率，/data/occ_model.json 的學習式判斷）；persons_only=1&pose=1：人物含 17 個姿態關鍵點（/data/yolo11m-pose.onnx）
      （V0.5.0）車輛偵測合併 /data/garage_car.onnx（車庫畫面微調版）
+     （V0.6.0，2026-12-05）排程改版：原本整個分析包在一把鎖裡、一次只做一件事，方向燈即時分析每 0.7 秒一次完整分析、最長連續 45 秒，
+       其他請求（車輛畫面分析、樓梯口人流、上車確認）排隊超過用戶端 20 秒逾時（12-05 15:56～16:04 每 45 秒一次 BrokenPipe），
+       而且對方斷線後仍照樣算完，越排越久。現在：①同時最多 INFER_SLOTS（預設 2）件分析（8 執行緒 CPU）；②prio=low（方向燈即時分析的車身框）
+       一次只佔 1 件，有一般請求在等時先讓位；③wait=秒數（預設 15）排不到就回 503 busy，不再拖到逾時；④排到時用戶端已斷線就不算；
+       ⑤boxes=1 只回偵測框（跳過 CLIP 身分／車型）；⑥回傳斷線不再印整段 traceback；⑦GET /stats 看處理量、等待與耗時。
 POST /learn?slot=front&label=luxgen_n7:inside&slots=...  body=JPEG → 把這個車位的車存進樣板庫
 POST /forget?label=luxgen_n7:inside
 GET  /health、GET /gallery
@@ -14,6 +19,8 @@ import io
 import json
 import os
 import re
+import select
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,8 +48,75 @@ TYPES = ["suv", "sedan", "motorcycle", "truck"]
 VEH = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
 STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
-LOCK = threading.Lock()
+LOCK = threading.Lock()          # V0.6.0：只保護樣板庫讀寫（learn／forget），不再包住整個分析
+OCR_LOCK = threading.Lock()      # RapidOCR 物件不保證可同時使用
 MAX_PER_LABEL = 40
+
+
+class Sched:
+    """V0.6.0：最多 n 件分析同時進行；低優先（prio=low）同時只做 1 件，且有一般請求在等時先讓位。"""
+
+    def __init__(self, n):
+        self.n, self.busy, self.low_busy, self.high_wait = n, 0, False, 0
+        self.cv = threading.Condition()
+
+    def acquire(self, low, deadline):
+        with self.cv:
+            if not low:
+                self.high_wait += 1
+            try:
+                while self.busy >= self.n or (low and (self.low_busy or self.high_wait > 0)):
+                    rem = deadline - time.time()
+                    if rem <= 0:
+                        return False
+                    self.cv.wait(rem)
+                self.busy += 1
+                if low:
+                    self.low_busy = True
+                return True
+            finally:
+                if not low:
+                    self.high_wait -= 1
+
+    def release(self, low):
+        with self.cv:
+            self.busy -= 1
+            if low:
+                self.low_busy = False
+            self.cv.notify_all()
+
+
+SCHED = Sched(max(1, int(os.environ.get("INFER_SLOTS", "2"))))
+STATS = {"since": int(time.time()), "ok": 0, "busy": 0, "gone": 0, "pipe": 0, "err": 0,
+         "wait_max": 0.0, "wait_sum": 0.0, "ms_sum": 0, "ms_max": 0, "by_kind": {}}
+STATS_LOCK = threading.Lock()
+
+
+def stat(key, wait=None, ms=None, kind=None):
+    with STATS_LOCK:
+        STATS[key] += 1
+        if wait is not None:
+            STATS["wait_sum"] += wait
+            STATS["wait_max"] = max(STATS["wait_max"], round(wait, 2))
+        if ms is not None:
+            STATS["ms_sum"] += ms
+            STATS["ms_max"] = max(STATS["ms_max"], ms)
+        if kind:
+            k = STATS["by_kind"].setdefault(kind, {"n": 0, "ms": 0, "wait": 0.0})
+            k["n"] += 1
+            k["ms"] += ms or 0
+            k["wait"] += wait or 0.0
+
+
+def client_gone(sock):
+    """用戶端已關閉連線（逾時放棄）：可讀且讀到 0 位元組。"""
+    try:
+        r, _, _ = select.select([sock], [], [], 0)
+        if not r:
+            return False
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def load_gallery():
@@ -62,7 +136,6 @@ def save_gallery(g):
 
 
 PERSON_CONF = 0.30
-LAST = {"persons": []}
 
 # V0.4.0：車位「有沒有車」學習式判斷（固定車位框的 CLIP 特徵 → 邏輯迴歸，權重在 /data/occ_model.json，重啟不用重建映像）
 OCC = {"mtime": 0, "m": {}}
@@ -205,7 +278,6 @@ def detect(img, conf=0.25, iou=0.5):
         if any(iou_of(b, d["box"]) > iou for d in persons):
             continue
         persons.append({"conf": round(float(sc[i]), 3), "box": [round(v, 4) for v in b]})
-    LAST["persons"] = persons
     dets = []
     for i in sorted(idx, key=lambda k: -sc[k]):
         cx, cy, w, h = boxes[i]
@@ -214,7 +286,7 @@ def detect(img, conf=0.25, iou=0.5):
         if any(iou_of(b, d["box"]) > iou for d in dets if d["cls"] == VEH[int(cls[i])]):
             continue
         dets.append({"cls": VEH[int(cls[i])], "conf": round(float(sc[i]), 3), "box": [round(v, 4) for v in b]})
-    return dets
+    return dets, persons            # V0.6.0：人物直接回傳（原本放全域 LAST，同時處理多件時會互相蓋掉）
 
 
 def iou_of(a, b):
@@ -280,7 +352,8 @@ def read_plates(img):
     if OCR is None:
         return []
     W, H = img.size
-    res, _ = OCR(np.asarray(img)[:, :, ::-1])
+    with OCR_LOCK:
+        res, _ = OCR(np.asarray(img)[:, :, ::-1])
     out = []
     for box, txt, conf in (res or []):
         t = re.sub(r"[\s·.\-_]", "", str(txt).upper())
@@ -322,17 +395,21 @@ def pick(dets, box):
     return best[1] if best else None
 
 
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def _send(self, code, obj):
         b = json.dumps(obj, ensure_ascii=False).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(b)))
-        self.end_headers()
-        self.wfile.write(b)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+        except (BrokenPipeError, ConnectionResetError):   # V0.6.0：用戶端已逾時離開，只計數不印 traceback
+            stat("pipe")
 
     def do_GET(self):
         u = urlparse(self.path)
@@ -343,6 +420,17 @@ class H(BaseHTTPRequestHandler):
             for g in load_gallery():
                 c[g["label"]] = c.get(g["label"], 0) + 1
             return self._send(200, c)
+        if u.path == "/stats":
+            with STATS_LOCK:
+                s = json.loads(json.dumps(STATS))
+            n = max(1, s["ok"])
+            s["wait_avg"] = round(s.pop("wait_sum") / n, 3)
+            s["ms_avg"] = int(s.pop("ms_sum") / n)
+            for k in s["by_kind"].values():
+                k["ms"] = int(k["ms"] / max(1, k["n"]))
+                k["wait"] = round(k["wait"] / max(1, k["n"]), 3)
+            s["slots"], s["busy_now"] = SCHED.n, SCHED.busy
+            return self._send(200, s)
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -350,85 +438,128 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else b""
-        t0 = time.time()
-        try:
-            if u.path == "/forget":
-                lab = q.get("label", [""])[0]
-                with LOCK:
-                    g = [x for x in load_gallery() if x["label"] != lab]
-                    save_gallery(g)
-                return self._send(200, {"forgot": lab, "gallery": len(g)})
-            img = Image.open(io.BytesIO(body)).convert("RGB")
-            slots = parse_slots(q)
+        if u.path == "/forget":
+            lab = q.get("label", [""])[0]
             with LOCK:
-                # V0.4.0：姿態版人物偵測（頂樓追蹤用）：pose=1 且有姿態模型時改回傳含 17 個關鍵點的人物，不跑車輛偵測
-                if u.path == "/analyze" and q.get("persons_only", ["0"])[0] == "1" and q.get("pose", ["0"])[0] == "1":
-                    pp = detect_pose(img)
-                    if pp is not None:
-                        return self._send(200, {"ts": int(time.time()), "size": list(img.size), "persons": pp, "pose": True,
-                                                "ms": int((time.time() - t0) * 1000)})
-                dets = detect(img)
-                # 只要人物偵測（頂樓攝影機逐秒分析用）：跳過車牌 OCR、CLIP 車型與樣板比對，快很多
-                if u.path == "/analyze" and q.get("persons_only", ["0"])[0] == "1":
-                    return self._send(200, {"ts": int(time.time()), "size": list(img.size), "persons": LAST.get("persons", []),
-                                            "ms": int((time.time() - t0) * 1000)})
-                if u.path == "/learn":
-                    dets = merge_ft(dets, img)          # V0.5.1：學習也用合併後的偵測（原模型看不到紅外線車尾大特寫的前位 Luxgen）
-                    slot, label = q.get("slot", [""])[0], q.get("label", [""])[0]
-                    d = pick(dets, slots[slot]) if slot in slots else None
-                    if not d or not label:
-                        return self._send(404, {"error": "no vehicle in slot", "dets": dets})
-                    e = embed(crop(img, d["box"]))
-                    g = load_gallery()
-                    mine = [x for x in g if x["label"] == label]
-                    if len(mine) >= MAX_PER_LABEL:
-                        oldest = min(mine, key=lambda x: x["ts"])
-                        g.remove(oldest)
-                    g.append({"label": label, "emb": [round(float(v), 5) for v in e], "ts": time.time()})
-                    save_gallery(g)
-                    return self._send(200, {"learned": label, "slot": slot, "det": d, "gallery": len(g)})
-                if u.path in ("/analyze", "/learn"):
-                    dets = merge_ft(dets, img)
-                if u.path == "/analyze":
-                    gal = load_gallery()
-                    res = {"ts": int(time.time()), "size": list(img.size), "dets": dets, "slots": {}}
-                    res["persons"] = LAST.get("persons", [])
-                    plates = read_plates(img) if q.get("plate", ["1"])[0] != "0" else []
-                    res["plates"] = plates
-                    for name, box in slots.items():
-                        d = pick(dets, box)
-                        r = {"det": d}
-                        if d:
-                            e = embed(crop(img, d["box"]))
-                            r["type"] = zero_shot(e)
-                            r["id"] = classify(e, gal)
-                        # 車牌屬於這個車位：車牌中心落在該車位的偵測框內（沒偵測到車就看車位框）
-                        area = d["box"] if d else box
-                        r["_area"] = area
-                        # V0.4.0：occ=1 時多回傳「這個車位有車的機率」（學習式，不受日夜／紅外線／車燈影響）
-                        if q.get("occ", ["0"])[0] == "1":
-                            po = occ_prob(img, name, box)
-                            if po is not None:
-                                r["occ"] = round(float(po), 3)
-                        res["slots"][name] = r
-                    # 一塊車牌只屬於一個車位：包含它的框中面積最小的那個（前景大車的框常蓋住後方車的車牌）
-                    for p in plates:
-                        own = [(( r["_area"][2] - r["_area"][0]) * (r["_area"][3] - r["_area"][1]), n) for n, r in res["slots"].items()
-                               if r["_area"][0] <= p["cx"] <= r["_area"][2] and r["_area"][1] <= p["cy"] <= r["_area"][3]]
-                        if own:
-                            n = min(own)[1]
-                            if "plate" not in res["slots"][n]:
-                                res["slots"][n]["plate"] = {"text": p["text"], "conf": p["conf"]}
-                    for r in res["slots"].values():
-                        r.pop("_area", None)
-                    res["ms"] = int((time.time() - t0) * 1000)
-                    return self._send(200, res)
-            self._send(404, {"error": "not found"})
+                g = [x for x in load_gallery() if x["label"] != lab]
+                save_gallery(g)
+            return self._send(200, {"forgot": lab, "gallery": len(g)})
+        if u.path not in ("/analyze", "/learn"):
+            return self._send(404, {"error": "not found"})
+        low = q.get("prio", [""])[0] == "low"
+        try:
+            maxwait = float(q.get("wait", ["15"])[0])
+        except ValueError:
+            maxwait = 15.0
+        persons_only = u.path == "/analyze" and q.get("persons_only", ["0"])[0] == "1"
+        pose = persons_only and q.get("pose", ["0"])[0] == "1"
+        kind = "learn" if u.path == "/learn" else ("pose" if pose else ("persons" if persons_only else
+                ("boxes" if q.get("boxes", ["0"])[0] == "1" else "full")))
+        kind += "_low" if low else ""
+        tq = time.time()
+        if not SCHED.acquire(low, tq + maxwait):
+            stat("busy")
+            return self._send(503, {"error": "busy", "wait_s": maxwait})
+        t0 = time.time()
+        wait = t0 - tq
+        try:
+            if client_gone(self.connection):           # 排隊期間用戶端已放棄：不用算了
+                stat("gone")
+                return
+            res = self._work(u, q, body, persons_only, pose)
+            ms = int((time.time() - t0) * 1000)
+            if isinstance(res, tuple):
+                return self._send(*res)
+            res["ms"], res["wait_ms"] = ms, int(wait * 1000)
+            stat("ok", wait=wait, ms=ms, kind=kind)
+            return self._send(200, res)
         except Exception as ex:  # noqa: BLE001
-            self._send(500, {"error": str(ex)})
+            stat("err")
+            return self._send(500, {"error": str(ex)})
+        finally:
+            SCHED.release(low)
+
+    def _work(self, u, q, body, persons_only, pose):
+        img = Image.open(io.BytesIO(body)).convert("RGB")
+        slots = parse_slots(q)
+        # V0.4.0：姿態版人物偵測（頂樓追蹤用）：pose=1 且有姿態模型時改回傳含 17 個關鍵點的人物，不跑車輛偵測
+        if pose:
+            pp = detect_pose(img)
+            if pp is not None:
+                return {"ts": int(time.time()), "size": list(img.size), "persons": pp, "pose": True}
+        dets, persons = detect(img)
+        # 只要人物偵測（頂樓攝影機逐秒分析用）：跳過車牌 OCR、CLIP 車型與樣板比對，快很多
+        if persons_only:
+            return {"ts": int(time.time()), "size": list(img.size), "persons": persons}
+        dets = merge_ft(dets, img)              # V0.5.1：學習也用合併後的偵測（原模型看不到紅外線車尾大特寫的前位 Luxgen）
+        if u.path == "/learn":
+            slot, label = q.get("slot", [""])[0], q.get("label", [""])[0]
+            d = pick(dets, slots[slot]) if slot in slots else None
+            if not d or not label:
+                return (404, {"error": "no vehicle in slot", "dets": dets})
+            e = embed(crop(img, d["box"]))
+            with LOCK:
+                g = load_gallery()
+                mine = [x for x in g if x["label"] == label]
+                if len(mine) >= MAX_PER_LABEL:
+                    oldest = min(mine, key=lambda x: x["ts"])
+                    g.remove(oldest)
+                g.append({"label": label, "emb": [round(float(v), 5) for v in e], "ts": time.time()})
+                save_gallery(g)
+            return {"learned": label, "slot": slot, "det": d, "gallery": len(g)}
+        boxes_only = q.get("boxes", ["0"])[0] == "1"   # V0.6.0：只要偵測框（方向燈分析），不跑 CLIP 身分／車型
+        gal = [] if boxes_only else load_gallery()
+        res = {"ts": int(time.time()), "size": list(img.size), "dets": dets, "slots": {}}
+        res["persons"] = persons
+        plates = read_plates(img) if q.get("plate", ["1"])[0] != "0" else []
+        res["plates"] = plates
+        for name, box in slots.items():
+            d = pick(dets, box)
+            r = {"det": d}
+            if d and not boxes_only:
+                e = embed(crop(img, d["box"]))
+                r["type"] = zero_shot(e)
+                r["id"] = classify(e, gal)
+            # 車牌屬於這個車位：車牌中心落在該車位的偵測框內（沒偵測到車就看車位框）
+            area = d["box"] if d else box
+            r["_area"] = area
+            # V0.4.0：occ=1 時多回傳「這個車位有車的機率」（學習式，不受日夜／紅外線／車燈影響）
+            if q.get("occ", ["0"])[0] == "1":
+                po = occ_prob(img, name, box)
+                if po is not None:
+                    r["occ"] = round(float(po), 3)
+            res["slots"][name] = r
+        # 一塊車牌只屬於一個車位：包含它的框中面積最小的那個（前景大車的框常蓋住後方車的車牌）
+        for p in plates:
+            own = [((r["_area"][2] - r["_area"][0]) * (r["_area"][3] - r["_area"][1]), n) for n, r in res["slots"].items()
+                   if r["_area"][0] <= p["cx"] <= r["_area"][2] and r["_area"][1] <= p["cy"] <= r["_area"][3]]
+            if own:
+                n = min(own)[1]
+                if "plate" not in res["slots"][n]:
+                    res["slots"][n]["plate"] = {"text": p["text"], "conf": p["conf"]}
+        for r in res["slots"].values():
+            r.pop("_area", None)
+        return res
+
+
+def stats_logger():
+    """V0.6.0：每 10 分鐘有排不到／斷線時印一行摘要（取代原本每次 BrokenPipe 的整段 traceback）。"""
+    last = {}
+    while True:
+        time.sleep(600)
+        with STATS_LOCK:
+            cur = {k: STATS[k] for k in ("ok", "busy", "gone", "pipe", "err")}
+            wmax = STATS["wait_max"]
+        d = {k: cur[k] - last.get(k, 0) for k in cur}
+        if d["busy"] or d["gone"] or d["pipe"] or d["err"]:
+            print("stats 10min:", json.dumps(d), "wait_max_total", wmax, flush=True)
+        last = cur
 
 
 if __name__ == "__main__":
     os.makedirs(DATA, exist_ok=True)
-    print("garage_vision ready", flush=True)
+    pose_session()                       # V0.6.0：啟動時就載入，避免多件同時處理時重複建立
+    ft_session()
+    threading.Thread(target=stats_logger, daemon=True).start()
+    print("garage_vision ready (slots=%d)" % SCHED.n, flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8099), H).serve_forever()

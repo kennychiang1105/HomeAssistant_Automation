@@ -1,6 +1,7 @@
 # ─────────────────────────────────────────────────────────────
-# 頂樓情境廣播 (V4.3.3)
+# 頂樓情境廣播 (V4.3.4)
 # 更新紀錄（統一格式）：
+# - V4.3.4（2026-12-05）：「維修廣播關閉功能」（input_boolean.maintenance_broadcast_mute）開啟時整段略過（原本夜燈情境會先暫停音樂、廣播被擋掉後再接續，音樂會停頓）。
 # - V4.3.3：「上次上樓後有沒有離開」改看最近一次上樓情境（含被略過、沒播報的），不再只看上次有播報的上樓。實例：22:22 下樓上廁所、22:55 上樓（略過），00:46 又下四樓上廁所、00:49 上樓，原本因為 22:22 的下樓晚於上次播報的上樓就誤播。
 # - V4.3.2：五個時間 helper 拿掉 initial，HA 重啟後保留上次記錄（SOP-20）；回家需離家超過 15 分鐘才記錄（Wi-Fi 閃斷不算）。
 # - V4.3.2：回家後的第一次上樓一定廣播（新增 topfloor_last_arrival，由 08-5L 在 Kenny 離家→在家時記錄）；回家動作順帶觸發的下樓情境不再讓第一次上樓被當成短暫下樓。
@@ -56,7 +57,7 @@ input_datetime:
 
 script:
   topfloor_scene_announce:
-    alias: 頂樓情境廣播AI (V4.3.3)
+    alias: 頂樓情境廣播AI (V4.3.4)
     description: 上樓／下樓／夜燈情境的頂樓 HomePod 廣播（人在頂樓才播；夜燈播完接續音樂）
     mode: queued
     max: 3
@@ -93,10 +94,11 @@ script:
       - if: >-
           {{ sc not in ['up', 'down', 'night']
              or not is_state('input_boolean.topfloor_scene_announce_enable', 'on')
+             or is_state('input_boolean.maintenance_broadcast_mute', 'on')
              or last_age_min < cool_min
              or (sc == 'up' and not first_up_after_arrival and (since_down_min < rejoin_min or no_leave_since_up)) }}
         then:
-          - stop: "略過頂樓情境廣播（開關關閉、冷卻中、短暫下樓後又上樓，或上次上樓後沒換過情境）"
+          - stop: "略過頂樓情境廣播（開關關閉、維修廣播關閉中、冷卻中、短暫下樓後又上樓，或上次上樓後沒換過情境）"
       # 1) 下樓：只在早上播；熟睡鎖還開著（03:00／05:00 的熟睡下樓）不播；等 5 秒讓熟睡鎖管理員先處理
       - if: "{{ sc == 'down' }}"
         then:

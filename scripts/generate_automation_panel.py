@@ -93,7 +93,7 @@ HELPER_RULES = [
     ("scene", r"leave_notice|anti_down_|noise_warning|auto_scene_|scene_morning_|scene_verify|scene_window_|scene_sunrise|scene_sunset|weather_sun_|aqara_|google_scene|hk_scene|scene_origin|input_button\.(night|li_jia|morning|dao_jia)|collection_of_homekit"),
     ("notify", r"notify_|announce_|eew_|disaster_item_memory|line_bot|mood_|ambient_|scene_announce|notif_title|garage_arrival|garage_away"),
     ("air_fan", r"air_ai|air_pm|air_door|air_manual|env_alert|env_co|env_temp|fan|feng_shan|summer_|^input_number\.(ac_|enter_|night_cold|morning_reopen)|effective_apparent|living_room"),
-    ("system", r"tv_ir_power|tv_keepalive|maintenance_until|v41_phone|tw_makeup|system_stability|ai_00_01|tesla|at_home|tracker|ai_version|ai_manual|automation_(package|framework)|homekit_framework|ai_leave_version|floorplan|collection|last_disaster"),
+    ("system", r"tv_ir_power|tv_keepalive|maintenance_until|maintenance_broadcast|maintenance_master|v41_phone|tw_makeup|system_stability|ai_00_01|tesla|at_home|tracker|ai_version|ai_manual|automation_(package|framework)|homekit_framework|ai_leave_version|floorplan|collection|last_disaster"),
 ]
 # 「內部狀態」：由自動化自動維護，不是給人調整的（旗標、時間戳、紀錄、計時器、計數器、記憶值…）
 INTERNAL_RE = re.compile(
@@ -103,7 +103,7 @@ INTERNAL_RE = re.compile(
     r"|aqara_|hk_scene_|google_scene_|jin_ji_mo_shi_pan_duan_|ding_lou_(shang|xia)_lou_qing_jing|ding_lou_ye_deng_qing_jing|ding_lou_yue_du_qing_jing"
     r"|ding_lou_fan_(system_action_guard|manual_hold|manual_off_hold|cold_off_memory|manual_speed_snooze)|living_room_fan_manual_speed_snooze"
     r"|collection_of_homekit_sensors|collection_of_homepod_sensors|garagejudge|pan_duan_|er_lou_men_suo_tong_bu_kai_guan|ke_ting_dian_feng_shan_control)"
-    r"|^input_text\.(garage_depart_car|garage_id_fix_log|garage_plate_seen|intrusion_recent|emergency_(trigger_source|garage_prev)|air_ai_state|env_alert_cd|.*_init$|.*_flag$|.*_last($|_)|.*decision|.*last_path|ambient_scene_state|announce_manual_result|notify_manual_result|mood_mem_|.*notice_key|.*monthly_history|doorlock_batt_last_stage"
+    r"|^input_text\.(maintenance_master_snapshot|garage_depart_car|garage_id_fix_log|garage_plate_seen|intrusion_recent|emergency_(trigger_source|garage_prev)|air_ai_state|env_alert_cd|.*_init$|.*_flag$|.*_last($|_)|.*decision|.*last_path|ambient_scene_state|announce_manual_result|notify_manual_result|mood_mem_|.*notice_key|.*monthly_history|doorlock_batt_last_stage"
     r"|doorlock_batt_model_last_cycle|ai_leave_version_text|scene_origin_device|line_eew_remote_|disaster_seen_items|notif_title_|.*last_message|.*debug_last|ai_00_01_)"
     r"|^input_number\.(garage_ev_|v41_phone_match_|supply_batt_lowest_|doorlock_batt_drop_last_cycle|.*effective_apparent_temperature)"
     r"|^input_select\.(lpr_last_plate|garage_vehicle_latch|garage_vehicle_last)"
@@ -160,7 +160,7 @@ SUBGROUPS = {
         ("家人定位追蹤", r"at_home|tracker"),
         ("Tesla 充電", r"tesla"),
         ("電視待機保持連線", r"tv_ir_power|tv_keepalive"),
-        ("維護模式（更新期間略過通知）", r"maintenance_until"),
+        ("維修與維護模式（總維修模式／維修廣播關閉／更新期間略過通知）", r"maintenance_master|maintenance_until|maintenance_broadcast"),
     ],
 }
 
@@ -1043,6 +1043,17 @@ def manual_notify_section():
     return heading("手動通知（標題：系統通知訊息）", "mdi:message-alert-outline") + entities_card(rows) + manual_button("script.notify_manual", "input_text.notify_manual_result", "傳送通知", "mdi:send")
 
 
+def maintenance_section():
+    """V4.5 總覽的「維修模式」：總維修模式（打開＝下面全部打開，關閉＝恢復成打開前的狀態，由 00-2O 處理）與各維修相關開關。"""
+    rows = [("input_boolean.maintenance_master", "總維修模式（開＝下面全部打開，關＝恢復原狀）"),
+            ("input_boolean.line_bot_test_mode", "LINE 測試模式（只送測試 ID，不送家人群組）"),
+            ("input_boolean.maintenance_broadcast_mute", "維修廣播關閉（所有廣播都不播）"),
+            ("input_boolean.emergency_triple_press_pause", "緊急三擊維修暫停（2 小時自動恢復）"),
+            ("binary_sensor.maintenance_active", "維護模式（略過連線／斷線類通知）"),
+            ("input_datetime.maintenance_until", "維護模式持續到")]
+    return heading("維修模式", "mdi:tools") + entities_card(rows)
+
+
 def manual_broadcast_section():
     """總覽首頁的「手動廣播」：輸入文字、勾選喇叭、選擇重要性，按下按鈕呼叫 script.announce_manual。"""
     rows = ["{entity: input_text.announce_manual_text, name: \"廣播內容\", icon: \"mdi:message-text-outline\"}", ("input_select.announce_manual_level", "重要性（一般／重要／緊急）"),
@@ -1145,6 +1156,7 @@ def overview_sections(autos, stale):
     S.append(section(quota_section()))                # LINE Bot 額度與設定放最上面
     S.append(section(quota_settings()))
     S.append(section(["      - type: markdown", "        content: " + q(intro)] + MD_CSS))
+    S.append(section(maintenance_section()))           # V4.5：維修模式（總開關與各維修開關）
     S.append(section(manual_broadcast_section()))
     S.append(section(manual_notify_section()))
     S.extend(disaster_blocks())

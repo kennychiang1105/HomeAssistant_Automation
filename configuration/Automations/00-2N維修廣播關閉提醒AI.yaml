@@ -1,0 +1,49 @@
+# ─────────────────────────────────────────────────────────────
+# 00-2N維修廣播關閉提醒AI (V4.0.1)
+# 相容版本：Helpers V4.1.0（已確認）
+# 更新紀錄（統一格式）：
+# - V4.0.1（2026-12-05）：總維修模式（input_boolean.maintenance_master）開啟中改由 00-2O 的提醒代表，這則不重複顯示；總維修模式關閉後若廣播仍關閉，再放回這則提醒。
+# - V4.0.0（2026-12-05）：新增。「維修廣播關閉功能」（input_boolean.maintenance_broadcast_mute）開啟時，在 HA 通知欄放一則常駐提醒
+#           （所有廣播都不會播，含地震、保全、緊急），關閉時自動移除；HA 重開機後若仍開著會重新放上提醒（SOP-20）。
+# ─────────────────────────────────────────────────────────────
+- alias: 00-2N維修廣播關閉提醒AI (V4.0.1)
+  id: ai_00_2n_broadcast_mute_reminder
+  description: 維修廣播關閉功能開啟時放常駐提醒，關閉時移除
+  mode: queued
+  max: 5
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.maintenance_broadcast_mute
+      to:
+        - "on"
+        - "off"
+      id: changed
+    - trigger: state
+      entity_id: input_boolean.maintenance_master
+      to:
+        - "on"
+        - "off"
+      id: master
+    - trigger: homeassistant
+      event: start
+      id: ha_start
+  actions:
+    - if:
+        - condition: state
+          entity_id: input_boolean.maintenance_broadcast_mute
+          state: "on"
+        - condition: state
+          entity_id: input_boolean.maintenance_master
+          state: "off"
+      then:
+        - action: persistent_notification.create
+          data:
+            notification_id: maintenance_broadcast_mute
+            title: 維修廣播關閉中
+            message: >-
+              「維修廣播關閉功能」從 {{ as_local(states.input_boolean.maintenance_broadcast_mute.last_changed).strftime('%m/%d %H:%M') }} 開啟中：
+              所有廣播都不會播放，包含地震、保全與緊急廣播（HA 與 LINE 通知照常）。維修完成後請到自動化管理面板關閉。
+      else:
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: maintenance_broadcast_mute

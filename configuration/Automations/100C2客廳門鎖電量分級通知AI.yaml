@@ -3,11 +3,12 @@
 # 100C2客廳門鎖電量分級通知AI (V4.0.0)
 # 相容版本：Helpers V3.7（已確認）
 # 更新紀錄（統一格式）：
+# - V4.0.1（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🔧）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # - V3.1：換電池校正時同步重設 doorlock_batt_last_drop_time，避免跨循環殘留時間戳造成剩餘天數誤判為 0。
 # - V3.0：統一命名規範、欄位標準化與通知標題版本同步。
 # ─────────────────────────────────────────────────────────────
-- alias: 100C2客廳門鎖電量分級通知AI (V4.0.0)
+- alias: 100C2客廳門鎖電量分級通知AI (V4.0.1)
   id: ai_doorlock_battery_cycle_calibration
   description: 當門鎖電量由低回升至 ≥80% 時，視為換電池；同步更新上次校正款式與耗電率（％/日），並重置通知等級為 OK，供 35/15/5% 通知系統使用。
   mode: single
@@ -27,7 +28,7 @@
         {{ prev not in invalids and prev|float(100) < 20 }}
 
   variables:
-    automation_version: "V4.0.0"
+    automation_version: "V4.0.1"
     notif_title_base: "【AI電量計算系統 {{ automation_version }}】"
     notif_title_calib: |-
       {{ notif_title_base }}
@@ -84,7 +85,7 @@
                   {"type":"text","text": (states('input_text.notif_title_100c_calib') if states('input_text.notif_title_100c_calib')|trim and states('input_text.notif_title_100c_calib')|lower not in ['unknown','unavailable','none'] else notif_title_base)},
                   {"type":"text","text":"🔧 偵測到門鎖電量已由低回升至 80%以上，視為完成換電池。\n已更新『上次校正款式』與『上次日耗電率』，並重置通知等級（OK）。"},
                   {"type":"text","text":"狀態摘要：\n• 新電池款式：" ~ (states('input_text.doorlock_batt_model_current') or '未填寫') ~ "\n• 校正後日耗電率：" ~ (states('input_number.doorlock_batt_drop_last_cycle')) ~ " %/日"}
-                ] | tojson
+                ] | to_json
               }}
 
     # 6) 永久通知（如你已改用 persistent_notification.create，可自行切換）

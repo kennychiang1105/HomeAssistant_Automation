@@ -2,6 +2,9 @@
 # 統一通知與廣播AI (V4.1.6)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.3.7（2026-12-05）：announce 新增「維修廣播關閉功能」（input_boolean.maintenance_broadcast_mute）：開啟時所有廣播（含緊急、地震、保全、手動廣播）一律不播，
+#           也不閃氣氛燈、不調 HomePod 音量，只寫一筆日誌（logbook）；HA 與 LINE 通知照常。關閉後恢復正常。
+# - V4.0.1（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🌀🫿）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.3.6（2026-11-01）：頂樓 HomePod 合成語音重送改為等 7 秒（原 4 秒），且重送前確認送出後 HomePod 狀態從未變動；修正 21:16 上樓廣播 HomePod 第 4 秒才開始播放被誤判沒播而連播兩次。
 # - V4.3.5（2026-10-29）：announce 新增選填 mood_flash（預設 true＝行為不變；false＝重要／緊急廣播不呼叫內建 mood_alert），給噪音警告自己控制二樓閃燈用。
 # - V4.2.3（2026-10-25）：announce 新增選填 volume（指定這次廣播音量）。
@@ -45,7 +48,7 @@
 #           LINE 依既有 notify_line_*_enable 控管（SOP-2）；LINE 一律經 script.send_line_to_user（SOP-10）。
 # ────────────────────────────────────────────────────────
 notify_dispatch:
-  alias: 統一通知AI (V4.0.0)
+  alias: 統一通知AI (V4.0.1)
   description: 依等級發送 HA 通知與 LINE（資訊級僅 HA），可選擇同時廣播
   mode: parallel
   max: 10
@@ -142,7 +145,7 @@ notify_dispatch:
     detail_blocks: >-
       {% set ns = namespace(c=[]) %}{% for b in detail_line.split('\n\n') %}{% if b | trim %}{% set ns.c = ns.c + [{"type": "text", "text": (b | trim), "size": "xs", "color": "#6B7280", "wrap": true, "margin": "md"}] %}{% endif %}{% endfor %}{{ ns.c | tojson }}
     body_lines: >-
-      {% set ns = namespace(o=[]) %}{% for l in lines %}{% if not url or url not in l or ((l | replace(url, '') | trim | length) > 6) %}{% set ns.o = ns.o + [l] %}{% endif %}{% endfor %}{{ ns.o | tojson }}
+      {% set ns = namespace(o=[]) %}{% for l in lines %}{% if not url or url not in l or ((l | replace(url, '') | trim | length) > 6) %}{% set ns.o = ns.o + [l] %}{% endif %}{% endfor %}{{ ns.o | to_json }}
     # V4.1.6：維護模式（更新路由器／系統期間）略過「一般／重要」級的連線／離線／失敗／異常類通知；保全類與緊急級照常發送
     maint_skip: >-
       {{ is_state('binary_sensor.maintenance_active', 'on') and lv in ['general', 'important']
@@ -221,7 +224,7 @@ notify_dispatch:
             message: "{{ voice }}"
 
 announce:
-  alias: 統一廣播AI (V4.3.6)
+  alias: 統一廣播AI (V4.3.7)
   description: 依等級播放提示音，待提示音結束後再播 TTS，播完恢復喇叭音量（SOP-11）；序列執行避免互相蓋台
   mode: queued
   max: 6
@@ -333,6 +336,15 @@ announce:
     mk: {}
     tts_wait: "{{ [ (message | length) * 0.3 + 3, 45 ] | min }}"
   sequence:
+    # V4.3.7：維修廣播關閉功能開啟中 → 所有廣播（含緊急）都不播，只留日誌
+    - if: "{{ is_state('input_boolean.maintenance_broadcast_mute', 'on') }}"
+      then:
+        - action: logbook.log
+          data:
+            name: 統一廣播AI
+            message: "維修廣播關閉中，略過廣播（{{ lv }}）：{{ message | default('') | string | trim | truncate(60, True, '…') }}"
+            entity_id: input_boolean.maintenance_broadcast_mute
+        - stop: "維修廣播關閉中，略過廣播"
     # V4.2.3：晚安情境／頂樓熟睡中，非緊急廣播整則不播（不吵醒）
     - if: "{{ quiet }}"
       then:

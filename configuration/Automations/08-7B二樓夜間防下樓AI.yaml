@@ -1,7 +1,10 @@
 # ─────────────────────────────────────────────────────────────
-# 08-7B二樓夜間防下樓AI (V4.3.6)
-# 相容版本：Helpers V4.3.5（packages/v43_anti_down.yaml）
+# 08-7B二樓夜間防下樓AI (V4.3.11)
+# 相容版本：Helpers V4.3.10（packages/v43_anti_down.yaml）
 # 更新紀錄（統一格式）：
+# - V4.3.11（2026-12-06，V4.5）：新增「手動開啟（直到關閉）」input_boolean.anti_down_manual：開啟後不看時間窗（時間、晚安情境、熟睡鎖、二樓人員、今晚解除、家人寬限期），
+#   二樓燈／電視／電風扇一打開就關掉並廣播，直到手動關閉；開啟當下先掃一次殘留的燈。緊急狀況（緊急模式快照、eq99、緊急判斷開關、30 分鐘內地震預警、煙霧／CO 警報）、
+#   氣氛燈提醒、噪音警告進行中仍不擋。手動模式的廣播不念「睡覺時間到早上幾點」。
 # - V4.3.6（2026-10-30）：新增客廳主開關下3 連按兩下切換 input_boolean.anti_down_override（今晚解除）；晚安情境再次執行或中午 12:00 自動復位。時間窗改為平日日出後 0 分、假日 +30 分，且 anti_down_cutoff（預設 06:20）之後一律解除（見 packages/v43_anti_down.yaml）。
 # - V4.3.5（2026-10-29）：新增。防下樓時間窗（binary_sensor.anti_down_window：晚安情境已執行、頂樓熟睡鎖開著、00:30 到日出＋30 分（平日）／＋60 分（假日）、
 #   二樓沒人或只有 Iris）內，二樓客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇一被打開就立刻關掉（最多重試 3 次），
@@ -9,14 +12,14 @@
 #   電視只用網路指令（remote.turn_off）關機待機，絕不送紅外線；09C 喚醒中（tv_ir_power 開或 09C 執行中）不處理電視。
 #   100A、08-8A 在時間窗內不啟動，避免被誤判成早安／到家，或和本自動化互搶。HA 重啟後 90 秒重新掃描（SOP-20）。
 # ─────────────────────────────────────────────────────────────
-- alias: 08-7B二樓夜間防下樓AI (V4.3.6)
+- alias: 08-7B二樓夜間防下樓AI (V4.3.11)
   id: ai_08_7b_anti_down
-  description: 夜間睡覺時間窗內，二樓只有 Iris 或沒人時，客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇一打開就立刻關掉並廣播提醒
+  description: 夜間睡覺時間窗內（二樓只有 Iris 或沒人），或「手動開啟（直到關閉）」開著時，客廳／餐廳／廚房燈、二三樓與三樓樓梯燈、電視、客廳電風扇一打開就立刻關掉並廣播提醒
   mode: queued
   max: 20
   max_exceeded: silent
   variables:
-    automation_version: "V4.3.6"
+    automation_version: "V4.3.11"
     light_ids:
       - light.yeelink_color5_4181_light
       - light.yeelink_color5_106d_light
@@ -73,6 +76,11 @@
       trigger: state
       entity_id: binary_sensor.anti_down_window
       to: "on"
+    - id: manual_on
+      alias: "[手動開啟（直到關閉）] 打開（掃一次殘留的燈）"
+      trigger: state
+      entity_id: input_boolean.anti_down_manual
+      to: "on"
     - id: ha_start
       trigger: homeassistant
       event: start
@@ -80,10 +88,19 @@
     - if: "{{ trigger.id == 'ha_start' }}"
       then:
         - delay: "00:01:30"
-    - alias: "時間窗內才處理（氣氛燈提醒、噪音警告閃燈中不處理）"
+    # V4.3.11：手動開啟時不看時間窗，但緊急狀況一律不擋（條件與 binary_sensor.anti_down_window 的 emergency 相同）
+    - variables:
+        emergency: >-
+          {{ is_state('input_boolean.emergency_snapshot_valid', 'on')
+             or is_state('script.eq99', 'on')
+             or (['input_boolean.jin_ji_mo_shi_pan_duan_kai_guan_i_homekit', 'input_boolean.jin_ji_mo_shi_pan_duan_kai_guan_ii_ha_auto', 'input_boolean.jin_ji_mo_shi_pan_duan_kai_guan_iii_ha_manual', 'input_boolean.jin_ji_mo_shi_pan_duan_kai_guan_iv_shi_ti_an_niu'] | select('is_state', 'on') | list | length > 0)
+             or (as_timestamp(now()) - as_timestamp(states('input_datetime.eew_last_event'), 0)) < 1800
+             or (['binary_sensor.wu_lou_she_ying_ji_smoke_alarm_detected', 'binary_sensor.wu_lou_she_ying_ji_co_alarm_detected', 'binary_sensor.che_ku_she_ying_ji_smoke_alarm_detected', 'binary_sensor.che_ku_she_ying_ji_co_alarm_detected'] | select('is_state', 'on') | list | length > 0) }}
+        manual_mode: "{{ is_state('input_boolean.anti_down_manual', 'on') and not emergency }}"
+    - alias: "時間窗內或手動開啟才處理（氣氛燈提醒、噪音警告閃燈中不處理）"
       condition: template
       value_template: >-
-        {{ is_state('binary_sensor.anti_down_window', 'on')
+        {{ (is_state('binary_sensor.anti_down_window', 'on') or manual_mode)
            and is_state('input_boolean.mood_alert_active', 'off')
            and is_state('input_boolean.noise_warning', 'off') }}
     - variables:
@@ -175,7 +192,7 @@
               force: true
               message: >-
                 {% set e = state_attr('binary_sensor.anti_down_window', 'end') %}
-                {% set et = (e | as_datetime | as_local) if e not in [none, '', 'None'] else none %}
+                {% set et = (e | as_datetime | as_local) if (e not in [none, '', 'None'] and is_state('binary_sensor.anti_down_window', 'on')) else none %}
                 夜間睡覺期間，請勿操作任何電燈設備，請勿進入客廳和廚房，不得發出噪音，吵到他人。{% if et is not none %}夜間睡覺時間到早上{{ et.hour }}點{{ (et.minute ~ '分') if et.minute > 0 else '' }}。{% endif %}
           continue_on_error: true
 
