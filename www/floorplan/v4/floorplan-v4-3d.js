@@ -1,4 +1,8 @@
-/* Floorplan V4.2.4 (UI4.5) - real 3D view
+/* Floorplan V4.2.5 (UI4.5) - real 3D view
+ * V4.2.5（2026-12-06，AI 4.5）：修正車燈光暈位置跑掉——原本光暈放在「整台車最後端（車牌／保險桿）再往後」、高度取燈材質整個範圍的中間，
+ *   Tesla 的紅燈材質還包含保險桿下方的反光片，結果尾燈光暈比車身後緣再往後約 25 公分、偏低約 22 公分，浮在車外（頭燈同樣浮在車頭前方）。
+ *   改成照燈材質的頂點算：車尾（或車頭）那一半、左右各取重心的高度與側向位置，前後方向貼在燈面外側；Tesla 另外排除高度分開的低群
+ *   （保險桿反光片、前保險桿燈，lampGap）。左側方向燈光暈改放在方向燈（沒有後方向燈材質就放左尾燈）。第三煞車燈位置不變（Model 3 裝在後擋玻璃下緣的置物板上）。
  * V4.2.4（2026-12-06，AI 4.5）：未知車輛車模（房車 sedan.glb、休旅車 suv.glb、機車 motorcycle.glb）補上平滑法線（make_generic_cars.py／make_moto.py V2），
  *   原本沒有法線、three.js 只能平面著色而一格一格；車模快取版號 v45a → v45b，各裝置重新整理就會讀到新檔。
  * V4.2.3（2026-12-05，AI 4.5）：①Luxgen N7 車模輪子與輪拱精緻化（make_n7.py V2：補上法線、圓弧胎肩輪胎、雙五輻輪圈＋煞車碟盤、
@@ -744,7 +748,8 @@ class FloorplanV43D extends HTMLElement {
     // 車模出處：Tesla＝「Tesla M3 model」by wintrez（sketchfab.com，CC-BY 4.0）；Luxgen N7＝依官方照片與規格程式建模（C:\ai_lab\n7\make_n7.py）
     const ver = CAR_VER;
     const defs = {
-      tesla: { file: "tesla_model3.glb?" + ver, paint: 0xe8ebee, hk: null, tail: /RedLight/i, head: /innerLights/i, turn: /OrangeLights/i, hide: /^$/ },
+      // lampGap：燈材質頂點高度有一段空隙超過車高這個比例時，只取空隙以上那群（Tesla 紅燈含保險桿反光片、頭燈含前保險桿燈）
+      tesla: { file: "tesla_model3.glb?" + ver, paint: 0xe8ebee, hk: null, tail: /RedLight/i, head: /innerLights/i, turn: /OrangeLights/i, hide: /^$/, lampGap: 0.06 },
       luxgen: { file: "luxgen_n7.glb?" + ver, paint: 0xf3f4f6, hk: 1.08, tail: /hongdeng|n7_tail/i, head: /jinshudeng\.1|n7_head/i, turn: /n7_turn/i, hide: /^floor$/i, trim: true },
       sedan: { file: "sedan.glb?" + ver, paint: 0xa7b0ba, hk: 0.90, tail: /n7_tail/i, head: /n7_head/i, turn: /n7_turn/i, hide: /^$/ },
       suv: { file: "suv.glb?" + ver, paint: 0x8b98a6, hk: 1.08, tail: /n7_tail/i, head: /n7_head/i, turn: /n7_turn/i, hide: /^$/ },
@@ -802,7 +807,48 @@ class FloorplanV43D extends HTMLElement {
     let fin = visBox();
     piv.updateMatrixWorld(true);
     fin = visBox();
-    return { piv, d, len: fin.getSize(new T.Vector3()).x, box: fin, tailBox: boxOf(d.tail), headBox: boxOf(d.head) };
+    // V4.2.5 車燈光暈位置：照燈材質的頂點算（車尾 rear=true／車頭那一半）。d.lampGap 有設時，高度空隙超過車高該比例就只取空隙以上那群。
+    //   左右各取重心的高度（y）與側向（z）；前後（x）取重心附近燈面最外側的點，再往外 0.5% 車長。回傳 { "-1": 左, "1": 右 }（Vector3），找不到燈就回 null。
+    const lampAt = (re, rear) => {
+      if (!re) return null;
+      const midX = (fin.min.x + fin.max.x) / 2, H = fin.max.y, L = fin.max.x - fin.min.x, v = new T.Vector3();
+      let P = [];
+      root.traverse((o) => {
+        if (!o.isMesh || !o.visible || !re.test(o.material?.name || "")) return;
+        const pa = o.geometry?.attributes?.position;
+        if (!pa) return;
+        for (let i = 0; i < pa.count; i++) {
+          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+          if (rear ? v.x < midX : v.x > midX) P.push([v.x, v.y, v.z]);
+        }
+      });
+      if (!P.length) return null;
+      if (d.lampGap) {
+        const ys = P.map((p) => p[1]).sort((a, b) => a - b);
+        let cut = null;
+        for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > H * d.lampGap) cut = (ys[i] + ys[i - 1]) / 2;
+        if (cut !== null) P = P.filter((p) => p[1] > cut);
+      }
+      let w = 0;
+      for (const p of P) w = Math.max(w, Math.abs(p[2]));
+      w = w || 1;
+      const out = {};
+      for (const sd of [-1, 1]) {
+        const S = P.filter((p) => p[2] * sd > 0);
+        if (!S.length) continue;
+        let cy = 0, cz = 0;
+        for (const p of S) { cy += p[1]; cz += p[2]; }
+        cy /= S.length; cz /= S.length;
+        let d0 = Infinity;
+        for (const p of S) d0 = Math.min(d0, Math.abs(p[2] - cz));
+        let ex = rear ? Infinity : -Infinity;
+        for (const p of S) if (Math.abs(p[2] - cz) <= d0 + 0.08 * w) ex = rear ? Math.min(ex, p[0]) : Math.max(ex, p[0]);
+        out[sd] = new T.Vector3(ex + (rear ? -0.005 : 0.005) * L, cy, cz);
+      }
+      return out[-1] || out[1] ? out : null;
+    };
+    const lampPos = { tail: lampAt(d.tail, true), head: lampAt(d.head, false), turnR: lampAt(d.turn, true), turnF: lampAt(d.turn, false) };
+    return { piv, d, len: fin.getSize(new T.Vector3()).x, box: fin, tailBox: boxOf(d.tail), headBox: boxOf(d.head), lampPos };
   }
 
   _applyCarModels() {
@@ -859,13 +905,18 @@ class FloorplanV43D extends HTMLElement {
           gl("turn", bx.min.x - 0.04, tY, -wz * 0.65, 18, 0xffb000);
           gl("turn", bx.max.x + 0.04, hY, -wz * 0.65, 18, 0xffb000);
         } else {
+          // V4.2.5：光暈貼在燈上（_prepCarTpl 依燈頂點算的 lampPos）；某一側找不到就用另一側鏡像，整個找不到才用舊的外框估計
+          const lpz = tp.lampPos || {};
+          const at = (o, sd) => o ? (o[sd] || (o[-sd] && new T.Vector3(o[-sd].x, o[-sd].y, -o[-sd].z))) : null;
           for (const sd of [-1, 1]) {
-            gl("tail", bx.min.x - 0.05, tY, sd * wz * 0.72, 26, 0xff2a2a);
-            gl("head", bx.max.x + 0.05, hY, sd * wz * 0.72, 30, 0xf2f6ff);
+            const t = at(lpz.tail, sd), h = at(lpz.head, sd);
+            if (t) gl("tail", t.x, t.y, t.z, 26, 0xff2a2a); else gl("tail", bx.min.x - 0.05, tY, sd * wz * 0.72, 26, 0xff2a2a);
+            if (h) gl("head", h.x, h.y, h.z, 30, 0xf2f6ff); else gl("head", bx.max.x + 0.05, hY, sd * wz * 0.72, 30, 0xf2f6ff);
           }
-          gl("tail", bx.min.x + (bx.max.x - bx.min.x) * 0.14, bx.max.y * 0.86, 0, 18, 0xff1a1a);   // 第三煞車燈光暈
-          gl("turn", bx.min.x - 0.05, tY, -wz * 0.85, 24, 0xffb000);
-          gl("turn", bx.max.x + 0.05, hY, -wz * 0.85, 24, 0xffb000);
+          gl("tail", bx.min.x + (bx.max.x - bx.min.x) * 0.14, bx.max.y * 0.86, 0, 18, 0xff1a1a);   // 第三煞車燈光暈（Tesla Model 3 在後擋玻璃下緣的置物板上，位置原本就對）
+          const tr = at(lpz.turnR, -1) || at(lpz.tail, -1), tf = at(lpz.turnF, -1) || at(lpz.head, -1);     // 左側方向燈：沒有後方向燈材質（Tesla）就放左尾燈
+          if (tr) gl("turn", tr.x, tr.y, tr.z, 24, 0xffb000); else gl("turn", bx.min.x - 0.05, tY, -wz * 0.85, 24, 0xffb000);
+          if (tf) gl("turn", tf.x, tf.y, tf.z, 24, 0xffb000); else gl("turn", bx.max.x + 0.05, hY, -wz * 0.85, 24, 0xffb000);
         }
         // 換掉程式車模：保留群組（狀態迴圈用 gr.visible 切換車種），隱藏原本的幾何與光暈
         for (const ch of [...mdl.gr.children]) if (!lp.glow.tail.includes(ch) && !lp.glow.head.includes(ch) && !lp.glow.turn.includes(ch)) ch.visible = false;
