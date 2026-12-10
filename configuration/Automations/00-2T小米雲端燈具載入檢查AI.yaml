@@ -1,0 +1,79 @@
+# ─────────────────────────────────────────────────────────────
+# 00-2T小米雲端燈具載入檢查AI (V4.0.0)
+# 相容版本：Helpers V4.5
+# 更新紀錄（統一格式）：
+# - V4.0.0（2026-12-10）：新增。HA 重開後 xiaomi_miot（MiCloud）整合偶爾顯示「已載入」但 Yeelink 燈一盞都沒建出來（沒有錯誤紀錄），
+#           燈全部變成無法使用，感應燈與實體按鈕都失效（12-09 更新後、12-10 05:17 00-01 週期重啟後各一次，重新載入整合即恢復）。
+#           HA 啟動 3 分鐘後、或平時 Yeelink 燈過半無法使用持續 5 分鐘 → 自動重新載入 MiCloud 整合，最多試 2 次；
+#           仍未恢復才發 HA 通知（不發 LINE）。少數幾盞斷電不會觸發（要過半且至少 3 盞）。
+# ─────────────────────────────────────────────────────────────
+- alias: 00-2T小米雲端燈具載入檢查AI (V4.0.0)
+  id: ai_00_2t_miot_cloud_light_watchdog
+  description: >-
+    HA 啟動 3 分鐘後，或 Yeelink 燈過半無法使用持續 5 分鐘時，自動重新載入 xiaomi_miot（MiCloud）整合，最多 2 次；仍失敗才發 HA 通知。
+  mode: single
+  max_exceeded: silent
+  variables:
+    automation_version: "V4.0.0"
+    miot_entry: 15cf0012a23a1c550d19ed73aa0a3131
+  triggers:
+    - trigger: homeassistant
+      event: start
+      id: start
+    - trigger: template
+      id: lost
+      value_template: >-
+        {%- set ls = states.light | selectattr('entity_id', 'search', '^light\.yeelink_') | list -%}
+        {%- set bad = ls | selectattr('state', 'eq', 'unavailable') | list | count -%}
+        {{ ls | count >= 3 and bad >= (ls | count) * 0.5 }}
+      for: "00:05:00"
+  conditions: []
+  actions:
+    - if:
+        - condition: trigger
+          id: start
+      then:
+        - delay: "00:03:00"
+    - repeat:
+        sequence:
+          - variables:
+              y_total: "{{ states.light | selectattr('entity_id', 'search', '^light\\.yeelink_') | list | count }}"
+              y_bad: "{{ states.light | selectattr('entity_id', 'search', '^light\\.yeelink_') | selectattr('state', 'eq', 'unavailable') | list | count }}"
+          - if:
+              - condition: template
+                value_template: "{{ y_total | int < 3 or y_bad | int < (y_total | int) * 0.5 }}"
+            then:
+              - if:
+                  - condition: template
+                    value_template: "{{ repeat.index > 1 }}"
+                then:
+                  - action: logbook.log
+                    data:
+                      name: 00-2T小米雲端燈具載入檢查AI
+                      message: "重新載入後 Yeelink 已恢復（無法使用 {{ y_bad }}/{{ y_total }}）。"
+                  - action: persistent_notification.dismiss
+                    data:
+                      notification_id: ai_00_2t_miot_cloud_fail
+              - stop: "Yeelink 正常"
+          - if:
+              - condition: template
+                value_template: "{{ repeat.index > 2 }}"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: ai_00_2t_miot_cloud_fail
+                  title: 小米雲端燈具重新載入後仍無法使用
+                  message: >-
+                    xiaomi_miot（MiCloud）已自動重新載入 2 次，Yeelink 燈仍有 {{ y_bad }}/{{ y_total }} 盞無法使用。
+                    請檢查網路或米家雲端，或到 設定 → 裝置與服務 → Xiaomi Miot 手動重新載入。
+              - stop: "重試 2 次仍失敗"
+          - action: logbook.log
+            data:
+              name: 00-2T小米雲端燈具載入檢查AI
+              message: "Yeelink 無法使用 {{ y_bad }}/{{ y_total }}，第 {{ repeat.index }} 次重新載入 MiCloud 整合。"
+          - action: homeassistant.reload_config_entry
+            continue_on_error: true
+            data:
+              entry_id: "{{ miot_entry }}"
+          - delay: "00:01:30"
+        until: "{{ repeat.index >= 3 }}"
