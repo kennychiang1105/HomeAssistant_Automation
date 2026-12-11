@@ -91,7 +91,7 @@
 | `configuration/Automations/104-2車輛動態辨識系統AI.yaml` | `104-2車輛動態辨識系統AI (V4.4.3)` | `ai_lpr_recognition` | `V4.4.3` |
 | `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.3)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.2)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
 | `configuration/Automations/104-4車庫回家通知系統AI.yaml` | `104-4車庫回家通知系統AI (V4.3.0)` | `ai_104_4_garage_arrival_notice` | `V4.3.0` |
-| `configuration/Automations/104-5車輛準備出門偵測AI.yaml` | `104-5車輛準備出門偵測AI (V4.4.1) / 104-5B車輛準備出門旗標復歸AI (V4.3.0-beta 1) / 104-5C車庫車輛樣板學習AI (V4.3.0-beta 1) / 104-5D車輛由後位移到前位提早開門AI (V4.4.4)` | `ai_104_5_garage_depart_watch` / `ai_104_5b_garage_depart_candidate_reset` / `ai_104_5c_garage_learn` / `ai_104_5d_garage_early_open_on_move` | `V4.4.1` / `V4.3.0-beta 1` / `V4.3.0-beta 1` / `V4.4.4` |
+| `configuration/Automations/104-5車輛準備出門偵測AI.yaml` | `104-5車輛準備出門偵測AI (V4.5.2) / 104-5B車輛準備出門旗標復歸AI (V4.3.0-beta 1) / 104-5C車庫車輛樣板學習AI (V4.3.0-beta 1) / 104-5D車輛由後位移到前位提早開門AI (V4.4.4)` | `ai_104_5_garage_depart_watch` / `ai_104_5b_garage_depart_candidate_reset` / `ai_104_5c_garage_learn` / `ai_104_5d_garage_early_open_on_move` | `V4.5.2` / `V4.3.0-beta 1` / `V4.3.0-beta 1` / `V4.4.4` |
 | `configuration/Automations/104-7車庫攝影機跨線記錄AI.yaml` | `104-7車庫攝影機跨線記錄AI (V1.0.0)` | `ai_104_7_garage_line_cross_log` | `V1.0.0` |
 | `configuration/Automations/105大門門鈴自動化AI.yaml` | `105大門門鈴自動化AI (V4.0.0)` | `ai_105_front_door_doorbell_notify` | `V4.0.0` |
 | `configuration/Automations/106C_解除網關警報整合AI.yaml` | `106C_解除網關警報整合AI (V4.2.1)` | `ai_106c_gateway_alarm_disarm_integration` | `V4.2.1` |
@@ -318,6 +318,7 @@
 - 資料庫寫入（`configuration.yaml` recorder exclude）：過去 24 小時 5.4 萬筆狀態＋7.2 萬筆事件，其中 `call_service` 事件約 6.8 萬筆（車庫畫面分析迴圈每 16 秒呼叫 7 個服務）。排除 `call_service`、`ai_version_snapshot_update`（超過 32KB 本來就不存）事件，以及 camera 網域、HomePod 同步旗標、地震預警心跳、地震／災害原始資料、Aqara 網關屬性、`button.*_info_*`、`sensor.*_cpu_utilization`／`*_memory_utilization`。用電、溫度等有長期統計的實體不動。服務呼叫除錯改看 trace。
 - 新增 `00-2U日立冷氣雲端斷線自動重啟AI`（V4.0.0）＋ `packages/v45_hitachi_watch.yaml`（`input_datetime.ai_00_2u_last_restart`）：頂樓冷氣無法使用持續 5 分鐘 → 先重新載入日立整合，1.5 分鐘後仍無法使用就重啟 HA；2 小時內最多重啟一次、維護模式不動作，只發 HA 通知。
 - `22頂樓電風扇自動化AI` 修補版升級至 `V4.1.10`：風扇由無法使用恢復時前一個狀態沒有 percentage 屬性，模板報 UndefinedError；改用 `attributes.get('percentage', 0)`。
+- `104-5車輛準備出門偵測AI` 升級至 `V4.5.2`：車庫畫面分析改成事件觸發為主、定時保底。原本「出去可能性 ≥ 30%」一天約一半時間成立（家人手機連到車庫 AP、車庫燈亮等），沒有動靜也每 5 秒分析（每天約 2,900 次，佔全部 4,600 次的 6 成）。現在攝影機動作／人／車／物體偵測、鐵門狀態變動當下立刻分析；熱（動作中或 30 秒內、車庫有人、鐵門 2 分鐘內變動）每 3 秒（原 5 秒）；溫（60 秒內有動作、出去可能性 ≥ 30%、鐵門沒關好）每 15 秒保底（事件沒觸發但有動靜時仍會分析）；其餘每分鐘一次。
 - 系統：HA Core 2026.12.1 → 2026.12.2；Google Drive Backup 本機只留最新 1 份（`max_backups_in_ha` 5 → 1，0 在此外掛是「不限」），本機舊備份已刪（都已在 Google Drive）。
 
 ## 本次調整（V4.5.6 - 2026-12-10：頂樓電風扇自動調速不再誤判手動、小米雲端燈具開機載入檢查、3D Tesla 煞車燈位置）

@@ -1,7 +1,12 @@
 # ─────────────────────────────────────────────────────────────
-# 104-5車輛準備出門偵測AI (V4.5 待發布)
+# 104-5車輛準備出門偵測AI (V4.5.2)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.5.2（2026-12-11）：改成事件觸發為主、定時保底。原本「出去可能性 ≥ 30%」一天有 53% 時間成立（家人手機連到車庫 AP、車庫燈亮等），
+#           沒有任何動靜也每 5 秒分析一次（每天約 2,900 次，佔全部 4,600 次的 6 成）。現在：
+#           ・熱（攝影機動作中或 30 秒內、車庫有人、鐵門 2 分鐘內有變動）：每 3 秒（原 5 秒），攝影機動作／有人／鐵門變動／偵測到車輛事件當下立刻分析；
+#           ・溫（60 秒內有動作、出去可能性 ≥ 30%、鐵門沒關好）：每 15 秒（沒收到動作事件但其實有動靜時的保底）；
+#           ・平常：每分鐘一次保底。每次分析約 2.7 秒，mode single 不會重疊。
 # - V4.5（2026-11-26，待發布）：104-5D 修正幾乎從不觸發：原本只在「後位變空的那一刻，前位已經是同一輛車」才開，但實際上前位通常晚幾秒才認出來、或先被認成 SUV／房車（11-25 11:18、11-26 11:02 都沒觸發）。改成後位變空或前位變成有車都會檢查：60 秒內後位剛變空、前位剛變成有車（任何車種），鐵門已關超過 60 秒、攝影機 3 分鐘內有動作，就交給 garage_turn_act 開門（transit＝不看標籤車頭朝向）。
 # - V4.4.4（2026-11-12）：新增 104-5D 提早開門：車子（已確認是 Luxgen／Tesla）從後位移到空的前位、鐵門關著、攝影機有動作，就先開鐵門（不等方向燈，比方向燈偵測早約 7 秒）；沿用 garage_turn_act 的所有防護（自動開門開關、5 分鐘不重複開、車外有人先不開、車頭朝內不開）。
 # - V4.4.1（2026-11-10）：有動靜時同時啟動 script.garage_turn_rt（方向燈即時分析，直接讀攝影機串流）。
@@ -12,34 +17,59 @@
 #           更新前／後位車輛（Luxgen N7／Tesla Model 3）與車頭朝向，並判斷哪輛車準備出門。細節見 packages/v42_garage_cars.yaml。
 #   - 104-5：定時分析；104-5B：準備出門旗標超時復歸；104-5C：面板「學習」按鈕。
 # ─────────────────────────────────────────────────────────────
-- alias: 104-5車輛準備出門偵測AI (V4.4.1)
+- alias: 104-5車輛準備出門偵測AI (V4.5.2)
   id: ai_104_5_garage_depart_watch
-  description: 定時分析車庫畫面（車位、車種、車頭朝向、車燈、位移），判斷車輛準備出門。
+  description: 事件觸發為主、定時保底分析車庫畫面（車位、車種、車頭朝向、車燈、位移），判斷車輛準備出門。
   mode: single
   max_exceeded: silent
   variables:
-    automation_version: "V4.4.1"
+    automation_version: "V4.5.2"
   triggers:
     - trigger: time_pattern
-      seconds: "/5"
+      seconds: "/3"
     # V4.3.6：攝影機一偵測到動作立刻分析（5 秒內檢查左方向燈）
     - trigger: state
       entity_id: binary_sensor.che_ku_che_ku_she_ying_ji_motion
       to: "on"
+      id: event
+    # V4.5.2：有人、鐵門變動、攝影機偵測到物體（車／人）也立刻分析
+    - trigger: state
+      entity_id: binary_sensor.che_ku_she_ying_ji_person_detected
+      to: "on"
+      id: event
+    - trigger: state
+      entity_id: binary_sensor.che_ku_she_ying_ji_vehicle_detected
+      to: "on"
+      id: event
+    - trigger: state
+      entity_id: cover.garage
+      to: ~
+      id: event
+    - trigger: state
+      entity_id:
+        - event.che_ku_che_ku_she_ying_ji_object_detected
+        - event.che_ku_che_ku_she_ying_ji_motion_detection
+      id: event
   conditions:
     - condition: state
       entity_id: input_boolean.garage_depart_watch_enable
       state: "on"
-    # 有動靜（攝影機動作中或 60 秒內、車庫有人、出去可能性 ≥ 30%）每 5 秒；鐵門沒關好每 15 秒；其餘每分鐘一次
+    # V4.5.2：事件當下立刻；熱（動作中或 30 秒內、有人、鐵門 2 分鐘內變動）每 3 秒；
+    #   溫（60 秒內有動作、出去可能性 ≥ 30%、鐵門沒關好）每 15 秒；其餘每分鐘一次保底
     - condition: template
       value_template: >-
         {% set s = now().second %}
+        {% set t = as_timestamp(now()) %}
         {% set m = 'binary_sensor.che_ku_che_ku_she_ying_ji_motion' %}
-        {% set active = is_state(m, 'on') or (as_timestamp(now()) - as_timestamp(states[m].last_changed)) < 60
-                        or is_state('binary_sensor.che_ku_she_ying_ji_person_detected', 'on')
-                        or states('sensor.garage_depart_likelihood') | float(0) >= 30 %}
-        {% set fast = not is_state('cover.garage', 'closed') %}
-        {{ active or (fast and s % 15 < 5) or s < 5 }}
+        {% set since_m = t - as_timestamp(states[m].last_changed, 0) %}
+        {% set since_g = t - as_timestamp(states.cover.garage.last_changed, 0) %}
+        {% set hot = is_state(m, 'on') or since_m < 30
+                     or is_state('binary_sensor.che_ku_she_ying_ji_person_detected', 'on')
+                     or since_g < 120 %}
+        {% set warm = since_m < 60
+                      or states('sensor.garage_depart_likelihood') | float(0) >= 30
+                      or not is_state('cover.garage', 'closed') %}
+        {{ trigger.id == 'event' or hot or (warm and s % 15 < 3) or s < 3 }}
   actions:
     # V4.3.10：有動靜時同時啟動方向燈連續檢查（獨立腳本，不等畫面分析；沒動靜或已在跑就略過）
     - action: script.turn_on
