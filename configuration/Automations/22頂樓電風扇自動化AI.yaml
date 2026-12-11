@@ -1,8 +1,9 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 22頂樓電風扇自動化AI (V4.1.9)
+# 22頂樓電風扇自動化AI (V4.1.10)
 # 相容版本：Helpers V3.17（已確認）
 # 更新紀錄（統一格式）：
+# - V4.1.10（2026-12-11）：風扇由無法使用恢復時，前一個狀態沒有 percentage 屬性，模板報 UndefinedError（12-10 08:05 小米整合重新載入時）；改用 attributes.get('percentage', 0)。
 # - V4.1.9（2026-12-09）：本自動化自己調的風速不再被當成人為調速。每 5 分鐘定時重算的那次執行沒有 parent，它送出的風速變動也沒有，
 #           原本被當成手動調速而開啟「手動調速防護罩」，之後就不再自動調速（12-08 23:10 晚安中依 30.85°C 調到 80% 後，降到 29.1°C 仍停在 80%，風扇重開才變 60%）。
 #           現在比對這次變動的 context 是否就是本自動化上一次執行（this.context），是就不算人為；同時避免定時過冷關機被當成手動關機。
@@ -23,14 +24,14 @@
 # - V3.1：體感濕度改平滑線性、t_eff 夏季模式邏輯重構、新增手動關機 3 小時防護罩。
 # - V3.0：統一命名規範、欄位標準化與通知標題版本同步。
 # ─────────────────────────────────────────────────────────────
-- alias: 22頂樓電風扇自動化AI (V4.1.9)
+- alias: 22頂樓電風扇自動化AI (V4.1.10)
   id: ai_topfloor_fan_automation
   description: AI 管理自動化（已完成欄位標準化）
   mode: restart
   max: 10
 
   variables:
-    automation_version: "V4.1.9"
+    automation_version: "V4.1.10"
   trigger:
     - platform: state
       entity_id:
@@ -295,7 +296,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "手動保留已自動解除（1 小時）"
                     message: "⏱️ 手動保留超過 1 小時，已恢復溫控自動判斷。"
@@ -320,7 +321,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "手動關機防護罩已自動解除（3 小時）"
                     message: "⏱️ 手動關機防護罩超過 3 小時，已恢復溫控自動開機判斷。"
@@ -356,7 +357,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "已偵測手動關機（含 HomeKit）→ 啟用手動關機防護罩"
                     message: |-
@@ -388,7 +389,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "手動保留已提前解除"
                     message: "🙋‍♂️ 在手動保留期間關閉風扇，已立即解除保留狀態。"
@@ -402,7 +403,7 @@
           data:
             level: info
             line: false
-            source: "22頂樓電風扇自動化AI (V4.1.9)"
+            source: "22頂樓電風扇自動化AI (V4.1.10)"
             version: "{{ automation_version | default('', true) }}"
             title: "HomePod 溫濕度短暫失效（≤15 分）— 已凍結溫控"
             message: |-
@@ -455,7 +456,7 @@
                    and (trigger.attribute is defined and trigger.attribute == 'percentage')
                    and (trigger.to_state is not none and trigger.to_state.state == 'on')
                    and (trigger.from_state is not none)
-                   and ((trigger.from_state.attributes.percentage | int(0)) > 0)
+                   and ((trigger.from_state.attributes.get('percentage', 0) | int(0)) > 0)
                    and ((now() - states.fan.dmaker_p33_eabd_fan.last_changed).total_seconds() > 10)
                    and manual_actor_detected
                    and is_state('input_boolean.ding_lou_fan_manual_speed_snooze','off') }}
@@ -492,7 +493,7 @@
                           data:
                             level: info
                             line: false
-                            source: "22頂樓電風扇自動化AI (V4.1.9)"
+                            source: "22頂樓電風扇自動化AI (V4.1.10)"
                             version: "{{ automation_version | default('', true) }}"
                             title: "頂樓風扇自動開啟（上樓）"
                             message: >
@@ -527,7 +528,7 @@
                                   data:
                                     level: info
                                     line: false
-                                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                                     version: "{{ automation_version | default('', true) }}"
                                     title: "頂樓風扇微風開啟（上樓介於門檻）"
                                     message: >
@@ -570,7 +571,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "手動開啟 — 已啟用保留 1 小時"
                     message: |-
@@ -605,7 +606,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "頂樓風扇自動關閉（過冷）"
                     message: >
@@ -638,7 +639,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "頂樓風扇自動開啟（回溫）"
                     message: >
@@ -661,7 +662,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "頂樓風扇自動開啟（冷氣同步）"
                     message: "❄️ 冷氣=COOL，ac_temp={{ ac_temp }}°C"
@@ -675,7 +676,7 @@
                and (trigger.attribute is defined and trigger.attribute == 'percentage')
                and (trigger.to_state is not none and trigger.to_state.state == 'on')
                and (trigger.from_state is not none)
-               and ((trigger.from_state.attributes.percentage | int(0)) > 0)
+               and ((trigger.from_state.attributes.get('percentage', 0) | int(0)) > 0)
                and ((now() - states.fan.dmaker_p33_eabd_fan.last_changed).total_seconds() > 10)
                and manual_actor_detected
                and is_state('input_boolean.ding_lou_fan_manual_speed_snooze','off') }}
@@ -684,7 +685,7 @@
           data:
             level: info
             line: false
-            source: "22頂樓電風扇自動化AI (V4.1.9)"
+            source: "22頂樓電風扇自動化AI (V4.1.10)"
             version: "{{ automation_version | default('', true) }}"
             title: "手動調速防護罩啟用中"
             message: "🙋‍♂️ 偵測到人為調速，將跳過 AI 自動調速，直到風扇下次開機。"
@@ -721,7 +722,7 @@
                   data:
                     level: info
                     line: false
-                    source: "22頂樓電風扇自動化AI (V4.1.9)"
+                    source: "22頂樓電風扇自動化AI (V4.1.10)"
                     version: "{{ automation_version | default('', true) }}"
                     title: "頂樓風扇風速調整"
                     message: >

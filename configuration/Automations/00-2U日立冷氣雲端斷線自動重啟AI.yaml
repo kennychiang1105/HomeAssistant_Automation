@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────
+# 00-2U日立冷氣雲端斷線自動重啟AI (V4.0.0)
+# 相容版本：Helpers V4.5
+# 更新紀錄（統一格式）：
+# - V4.0.0（2026-12-11）：新增。日立冷氣（jcihitachi_tw）雲端偶爾連不上，頂樓冷氣變成無法使用（12-03 15:08 約 39 分、12-05 13:10 約 12 分），
+#           頂樓電風扇讀不到冷氣溫度。頂樓冷氣無法使用持續 5 分鐘 → 先重新載入日立整合，1.5 分鐘後仍無法使用就重啟 HA。
+#           防呆：重啟後 2 小時內不再重啟（雲端長時間故障時不會一直重開）、維護模式期間不動作；每次動作寫日誌並發 HA 通知（不發 LINE）。
+# ─────────────────────────────────────────────────────────────
+- alias: 00-2U日立冷氣雲端斷線自動重啟AI (V4.0.0)
+  id: ai_00_2u_hitachi_cloud_restart
+  description: >-
+    頂樓日立冷氣無法使用持續 5 分鐘 → 重新載入日立整合；1.5 分鐘後仍無法使用就重啟 HA（2 小時內最多一次，維護模式不動作）。
+  mode: single
+  max_exceeded: silent
+  variables:
+    automation_version: "V4.0.0"
+    hitachi_entry: 87adfdc1f37fcbdb4891ad013c9f86e0
+    ac: climate.ding_lou_kong_diao
+  triggers:
+    - trigger: state
+      entity_id: climate.ding_lou_kong_diao
+      to: unavailable
+      for: "00:05:00"
+  conditions:
+    - condition: state
+      alias: 非維護模式
+      entity_id: binary_sensor.maintenance_active
+      state: "off"
+  actions:
+    - action: logbook.log
+      data:
+        name: 00-2U日立冷氣雲端斷線自動重啟AI
+        message: "頂樓冷氣無法使用已 5 分鐘，重新載入日立整合。"
+    - action: homeassistant.reload_config_entry
+      continue_on_error: true
+      data:
+        entry_id: "{{ hitachi_entry }}"
+    - delay: "00:01:30"
+    - if:
+        - condition: template
+          value_template: "{{ states(ac) not in ['unavailable', 'unknown'] }}"
+      then:
+        - action: logbook.log
+          data:
+            name: 00-2U日立冷氣雲端斷線自動重啟AI
+            message: "重新載入後頂樓冷氣已恢復（{{ states(ac) }}），不需重啟。"
+        - stop: "重新載入即恢復"
+    - variables:
+        last_restart_ts: "{{ as_timestamp(states('input_datetime.ai_00_2u_last_restart'), 0) }}"
+    - if:
+        - condition: template
+          value_template: "{{ now().timestamp() - (last_restart_ts | float(0)) < 7200 }}"
+      then:
+        - action: persistent_notification.create
+          data:
+            notification_id: ai_00_2u_hitachi_cloud
+            title: 日立冷氣雲端仍連不上
+            message: >-
+              頂樓冷氣重新載入後仍無法使用，但 2 小時內已自動重啟過 HA（{{ states('input_datetime.ai_00_2u_last_restart') }}），
+              這次不再重啟。可能是日立雲端故障，恢復後會自動連回。
+        - stop: "2 小時內已重啟過"
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.ai_00_2u_last_restart
+      data:
+        datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+    - action: persistent_notification.create
+      data:
+        notification_id: ai_00_2u_hitachi_cloud
+        title: 日立冷氣雲端斷線，自動重啟 HA
+        message: "頂樓冷氣無法使用超過 5 分鐘，重新載入日立整合後仍未恢復，{{ now().strftime('%m-%d %H:%M') }} 自動重啟 HA。"
+    - action: logbook.log
+      data:
+        name: 00-2U日立冷氣雲端斷線自動重啟AI
+        message: "重新載入後仍無法使用，重啟 HA。"
+    - delay: "00:00:05"
+    - action: homeassistant.restart

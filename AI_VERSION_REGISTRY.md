@@ -50,6 +50,7 @@
 | `configuration/Automations/00-2R環境部空品更新AI.yaml` | `00-2R環境部空品更新AI (V4.1.6)` | `ai_00_2r_moenv_refresh` | `V4.1.6` |
 | `configuration/Automations/00-2S家人主要裝置切換AI.yaml` | `00-2S家人主要裝置切換AI (V4.2.0)` | `ai_00_2s_person_main_device` | `V4.2.0` |
 | `configuration/Automations/00-2T小米雲端燈具載入檢查AI.yaml` | `00-2T小米雲端燈具載入檢查AI (V4.0.0)` | `ai_00_2t_miot_cloud_light_watchdog` | `V4.0.0` |
+| `configuration/Automations/00-2U日立冷氣雲端斷線自動重啟AI.yaml` | `00-2U日立冷氣雲端斷線自動重啟AI (V4.0.0)` | `ai_00_2u_hitachi_cloud_restart` | `V4.0.0` |
 | `configuration/Automations/00-3失效實體巡檢AI.yaml` | `00-3失效實體巡檢AI (V4.1.0)` | `ai_00_3_stale_entity_audit_v41` | `V4.1.0` |
 | `configuration/Automations/03苗栗天氣告知系統AI.yaml` | `03苗栗天氣告知系統AI (V4.2.2)` | `ai_miaoli_weather_disaster_notify` | `V4.2.2` |
 | `configuration/Automations/05B緊急模式通知AI.yaml` | `05B緊急模式通知AI (V4.2.2)` | `ai_05b_emergency_mode_notify_v3` | `V4.2.2` |
@@ -100,7 +101,7 @@
 | `configuration/Automations/21A_客廳電風扇整合控制AI.yaml` | `21A_客廳電風扇整合控制AI (V4.4.3)` | `ai_living_room_fan_integrated_control` | `V4.4.3` |
 | `configuration/Automations/21B_客廳電風扇異常告警AI.yaml` | `21B_客廳電風扇異常告警AI (V4.0.2)` | `ai_living_room_fan_anomaly_alert` | `V4.0.2` |
 | `configuration/Automations/21B夏季模式自動判斷AI.yaml` | `21B夏季模式自動判斷AI (V4.1.5)` | `ai_21b_summer_mode_auto_v41` | `V4.1.5` |
-| `configuration/Automations/22頂樓電風扇自動化AI.yaml` | `22頂樓電風扇自動化AI (V4.1.9)` | `ai_topfloor_fan_automation` | `V4.1.9` |
+| `configuration/Automations/22頂樓電風扇自動化AI.yaml` | `22頂樓電風扇自動化AI (V4.1.10)` | `ai_topfloor_fan_automation` | `V4.1.10` |
 | `configuration/Automations/800-14樓梯燈單擊定時關燈AI.yaml` | `800-開關系列-14 二三樓樓梯燈（三樓開關下3單擊／客廳主開關下1雙擊）-定時3分鐘關燈、雙擊常開AI (V4.2.2) / 800-開關系列-14B 三樓樓梯燈（三樓開關下1／三樓開關上3單擊）-定時3分鐘關燈、雙擊常開AI (V4.2.2) / 800-開關系列-14C 三四樓樓梯燈（三樓開關上1／四樓開關下3單擊）-定時3分鐘關燈、雙擊常開AI (V4.2.2) / 800-開關系列-14D 四樓樓梯燈（四樓開關下1單擊）-定時3分鐘關燈、雙擊常開AI (V4.2.2)` | `ai_800_13_san_lou_xia_3_timed_off` / `ai_800_14b_san_lou_stairs_timed_off` / `ai_800_14c_san_si_lou_stairs_timed_off` / `ai_800_14d_si_lou_stairs_timed_off` | `V4.2.2` / `V4.2.2` / `V4.2.2` / `V4.2.2` |
 | `configuration/Automations/800-15車庫主燈按鈕防小燈AI.yaml` | `800-開關系列-15 車庫主燈按鈕-單擊切換（5 秒防小燈）AI (V4.1.1)` | `ai_800_15_garage_main_button_small_light_guard` | `V4.1.1` |
 | `configuration/Automations/TREM預警客戶端看門狗AI.yaml` | `TREM 預警客戶端看門狗AI (V4.3.0)` | `ai_trem_eew_watchdog` | `V4.3.0` |
@@ -311,6 +312,13 @@
 | `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.0) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.0` |
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
+
+## 本次調整（V4.5.7 - 2026-12-11：資料庫寫入減半、日立冷氣雲端斷線自動重啟、HA 2026.12.2、備份只留 Google Drive）
+
+- 資料庫寫入（`configuration.yaml` recorder exclude）：過去 24 小時 5.4 萬筆狀態＋7.2 萬筆事件，其中 `call_service` 事件約 6.8 萬筆（車庫畫面分析迴圈每 16 秒呼叫 7 個服務）。排除 `call_service`、`ai_version_snapshot_update`（超過 32KB 本來就不存）事件，以及 camera 網域、HomePod 同步旗標、地震預警心跳、地震／災害原始資料、Aqara 網關屬性、`button.*_info_*`、`sensor.*_cpu_utilization`／`*_memory_utilization`。用電、溫度等有長期統計的實體不動。服務呼叫除錯改看 trace。
+- 新增 `00-2U日立冷氣雲端斷線自動重啟AI`（V4.0.0）＋ `packages/v45_hitachi_watch.yaml`（`input_datetime.ai_00_2u_last_restart`）：頂樓冷氣無法使用持續 5 分鐘 → 先重新載入日立整合，1.5 分鐘後仍無法使用就重啟 HA；2 小時內最多重啟一次、維護模式不動作，只發 HA 通知。
+- `22頂樓電風扇自動化AI` 修補版升級至 `V4.1.10`：風扇由無法使用恢復時前一個狀態沒有 percentage 屬性，模板報 UndefinedError；改用 `attributes.get('percentage', 0)`。
+- 系統：HA Core 2026.12.1 → 2026.12.2；Google Drive Backup 本機只留最新 1 份（`max_backups_in_ha` 5 → 1，0 在此外掛是「不限」），本機舊備份已刪（都已在 Google Drive）。
 
 ## 本次調整（V4.5.6 - 2026-12-10：頂樓電風扇自動調速不再誤判手動、小米雲端燈具開機載入檢查、3D Tesla 煞車燈位置）
 
