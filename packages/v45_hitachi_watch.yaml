@@ -1,0 +1,7 @@
+# V4.5.7（2026-12-11）：00-2U日立冷氣雲端斷線自動重啟AI 用的 helper
+input_datetime:
+  ai_00_2u_last_restart:
+    name: 00-2U 日立冷氣斷線上次自動重啟時間
+    has_date: true
+    has_time: true
+    icon: mdi:restart-alert

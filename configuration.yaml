@@ -61,10 +61,25 @@ recorder:
       - sensor.tesla_wall_connector_phase_b_current
       - sensor.tesla_wall_connector_phase_c_current
   exclude:
+    # V4.5.7（2026-12-11）減少資料庫寫入：call_service 每天約 6.8 萬筆（車庫畫面分析迴圈每 16 秒呼叫 7 個服務），佔全部寫入一半以上；
+    #   服務呼叫的除錯改看自動化／腳本執行紀錄（trace）。ai_version_snapshot_update 超過 32KB 本來就不會存。
+    event_types:
+      - call_service
+      - ai_version_snapshot_update
     domains:
       - automation
       - script
+      - camera
+    entities:
+      - input_boolean.collection_of_homepod_sensors
+      - input_datetime.eew_trem_alive
+      - sensor.earthquake_raw
+      - sensor.disaster_raw
+      - binary_sensor.54ef44cf58f9_gateway
     entity_globs:
+      - button.*_info_*
+      - sensor.*_cpu_utilization
+      - sensor.*_memory_utilization
       - sensor.udmse_*_utilization*
       - sensor.u6_*_utilization*
       - sensor.*_current_consumption
