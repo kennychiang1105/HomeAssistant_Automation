@@ -1,15 +1,15 @@
 # 五樓（頂樓）保全開關與進房判斷（2026-12-12）
-# 給 08-5A五樓保全系統AI 用：總開關、無人在家自動盯防、警報廣播；以及「進房判斷與警報」腳本。
-# V4.2.4：Kenny 在家就全部豁免（不管是誰進房）；Kenny 不在家時，以頂樓攝影機模型判斷是否真的進房（房門線只當觸發），進房才警報。
+# 給 08-5A五樓保全系統AI 用：總開關、Kenny 不在家自動警戒、警報廣播；以及「進房判斷與警報」腳本。
+# V4.2.4：Kenny 在家就全部豁免（不管是誰進房）；Kenny 不在家時（其他人在不在家都一樣），以頂樓攝影機模型判斷是否真的進房（房門線只當觸發），進房才警報。
 input_boolean:
   wu_lou_bao_quan_enable:
     name: 五樓保全｜總開關
     icon: mdi:shield-home
   wu_lou_bao_quan_auto_enable:
-    name: 五樓保全｜無人在家自動盯防
+    name: 五樓保全｜Kenny 不在家自動警戒
     icon: mdi:shield-account
   wu_lou_bao_quan_siren_enable:
-    name: 五樓保全｜手動防禦時警報廣播
+    name: 五樓保全｜嚴格警戒時警報廣播
     icon: mdi:bullhorn
 
 # 警報中等級：進房判斷腳本發出警報時設定（手動防禦＝緊急、自動盯防＝一般），警報流程結束／手動解除／總開關關閉／HA 重啟時回到「無」
