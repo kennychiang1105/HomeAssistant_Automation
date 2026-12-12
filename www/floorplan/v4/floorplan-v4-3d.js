@@ -1,6 +1,6 @@
 /* Floorplan V4.2.6 (UI4.5) - real 3D view
  * V4.2.6（2026-12-12，AI 4.5）：①5F 房間門口（平面圖折門 x 606.5、y 312～387）加一條保全燈光（地面燈條＋向上淡出的光幕＋地面光暈），
- *   顏色照 sensor.wu_lou_bao_quan_status（五樓保全）的 color／color2：停用灰、手動防禦紫紅、無人在家自動盯防紅、不盯防綠、
+ *   顏色照 sensor.wu_lou_bao_quan_status（五樓保全）的 color／color2：豁免綠、嚴格警戒紫紅、警戒中紅、警戒解除綠、
  *   緊急警報紫紅＋洋紅閃、一般警報紅＋藍閃、故障黃、嚴重故障黃＋白閃（color2 有值就兩色交替）。位置可用樓層設定 security_beams 覆寫。
  *   ②側欄保全狀態在「保全系統」下面加「五樓保全」（點一下開實體資訊，圖示顏色同燈光，警報／嚴重故障時圖示閃爍）。
  * V4.2.5（2026-12-06，AI 4.5）：修正車燈光暈位置跑掉——原本光暈放在「整台車最後端（車牌／保險桿）再往後」、高度取燈材質整個範圍的中間，
@@ -41,7 +41,7 @@ const carLamp = (m, on, onHex, offHex) => {
 const SEC_ENTITY = "sensor.wu_lou_bao_quan_status";
 const SEC_BEAMS = { "5F": [{ entity: SEC_ENTITY, x1: 606.5, y1: 313, x2: 606.5, y2: 386 }] };
 // 狀態實體沒給顏色時的備用色（code → [主色, 閃爍第二色]）
-const SEC_COLORS = { disabled: ["#8e8e93"], manual: ["#c71585"], auto: ["#ff1a1a"], idle: ["#2ecc40"],
+const SEC_COLORS = { disabled: ["#2ecc40"], manual: ["#c71585"], auto: ["#ff1a1a"], idle: ["#2ecc40"],
   alarm_emergency: ["#c71585", "#ff00ff"], alarm_important: ["#ff1a1a", "#1e6bff"], fault: ["#ffcc00"], critical: ["#ffcc00", "#ffffff"] };
 const secPalette = (s) => {
   const a = s?.attributes || {};

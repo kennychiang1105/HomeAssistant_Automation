@@ -23,40 +23,30 @@ input_select:
       - 一般
 
 # 五樓保全目前狀況（一個實體看全部）：3D 畫面房門燈光與側欄「五樓保全」都看這個
-# 判斷邏輯在 custom_templates/wu_lou_bao_quan.jinja；優先順序：停用 > 警報中 > 嚴重故障 > 故障 > 手動防禦 > 無人在家自動盯防 > 不盯防
+# 判斷邏輯、顯示名稱、顏色都在 custom_templates/wu_lou_bao_quan.jinja（改名改色只要 reload_custom_templates）
+# 優先順序：豁免（總開關關） > 警報中 > 嚴重故障 > 故障 > 嚴格警戒（手動） > 警戒中（Kenny 不在家，其他人在不在家都一樣） > 警戒解除
 template:
   - sensor:
       - name: 五樓保全
         unique_id: wu_lou_bao_quan_status
         default_entity_id: sensor.wu_lou_bao_quan_status
         state: >-
-          {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
-          {{ {'disabled': '停用', 'alarm_emergency': '緊急警報中', 'alarm_important': '警報中', 'critical': '嚴重故障', 'fault': '故障',
-              'manual': '手動防禦', 'auto': '無人在家自動盯防', 'idle': '不盯防'}[wlbq_code() | trim] }}
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('text') | trim }}
         icon: >-
-          {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
-          {{ {'disabled': 'mdi:shield-off-outline', 'alarm_emergency': 'mdi:shield-alert', 'alarm_important': 'mdi:shield-alert',
-              'critical': 'mdi:shield-remove', 'fault': 'mdi:shield-alert-outline', 'manual': 'mdi:shield-lock',
-              'auto': 'mdi:shield-account', 'idle': 'mdi:shield-home-outline'}[wlbq_code() | trim] }}
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('icon') | trim }}
         attributes:
           code: >-
             {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}{{ wlbq_code() | trim }}
-          # 燈光顏色（color2 有值＝兩色交替閃爍）：停用灰、手動防禦紫紅、自動盯防紅、不盯防綠、緊急警報紫紅＋洋紅、一般警報紅＋藍、故障黃、嚴重故障黃＋白
+          # 燈光顏色（color2 有值＝兩色交替閃爍）：豁免綠、嚴格警戒紫紅、警戒中紅、警戒解除綠、緊急警報紫紅＋洋紅、一般警報紅＋藍、故障黃、嚴重故障黃＋白
           color: >-
-            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
-            {{ {'disabled': '#8e8e93', 'alarm_emergency': '#c71585', 'alarm_important': '#ff1a1a', 'critical': '#ffcc00', 'fault': '#ffcc00',
-                'manual': '#c71585', 'auto': '#ff1a1a', 'idle': '#2ecc40'}[wlbq_code() | trim] }}
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('color') | trim }}
           color2: >-
-            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
-            {{ {'alarm_emergency': '#ff00ff', 'alarm_important': '#1e6bff', 'critical': '#ffffff'}.get(wlbq_code() | trim, '') }}
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('color2') | trim }}
           faults: >-
             {% from 'wu_lou_bao_quan.jinja' import wlbq_critical, wlbq_faults %}
             {{ [wlbq_critical() | trim, wlbq_faults() | trim] | select | join('、') }}
           guard_mode: >-
-            {% if is_state('input_boolean.wu_lou_bao_quan_enable', 'off') %}停用
-            {% elif is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') %}手動防禦
-            {% elif not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') and is_state('binary_sensor.at_home_kenny', 'off') %}無人在家自動盯防
-            {% else %}不盯防{% endif %}
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_mode %}{{ wlbq_mode() | trim }}
 
 script:
   wu_lou_bao_quan_room_entry:
