@@ -4322,9 +4322,12 @@ class FloorplanV4Sidebar extends HTMLElement {
         .compact .aq .mob .t { font:300 20px sans-serif; color:var(--primary-text-color); line-height:1; }
         .compact .aq .mob .c { font:700 11px sans-serif; color:var(--c); margin-top:3px; white-space:nowrap; }
         .compact .h, .compact .nav, .compact .ppl { display:none; }
-        .compact .sec { grid-column:1 / -1; display:grid; grid-template-columns:repeat(auto-fit,minmax(60px,1fr)); gap:5px; }
-        .compact .cams { display:contents; }
+        /* V4.2.6：手機版保全狀態格平均排一列，攝影機按鈕另起一列、平分寬度（狀態格變多時攝影機不會被擠到兩列） */
+        .compact .sec { grid-column:1 / -1; display:flex; flex-direction:row; flex-wrap:wrap; gap:5px; }
+        .compact .sec > .row2 { flex:1 1 60px; min-width:0; }
+        .compact .cams { flex:1 1 100%; display:flex; gap:5px; }
         .compact .row2, .compact .cams button { flex-direction:column; justify-content:center; gap:2px; padding:6px 2px; text-align:center; min-height:48px; --mdc-icon-size:20px; border-radius:10px; }
+        .compact .cams button { flex:1 1 0; flex-direction:row; gap:6px; min-height:40px; font-size:13px; }
         .compact .row2 .n { display:none; } .compact .row2 .v { font-size:10.5px; }
         .compact .row2 .led { flex:none; width:20px; }
         .date { font:12px sans-serif; color:var(--secondary-text-color); margin:0 0 5px; display:flex; flex-wrap:wrap; align-items:center; gap:3px 0; }
