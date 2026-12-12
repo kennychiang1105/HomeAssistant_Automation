@@ -1,8 +1,13 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 08-5A五樓保全系統AI (V4.2.2)
+# 08-5A五樓保全系統AI (V4.2.3)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.2.3（2026-12-12）：新增開關（packages/v45_topfloor_security.yaml）：
+#           input_boolean.wu_lou_bao_quan_enable（總開關，關閉＝整個 08-5A 不運作（含手動開啟、手動解除）；關閉當下會中止正在進行的警報流程；
+#           跨線時間由 08-5J／08-5F 照常記錄，樓梯燈與動線推理不受影響）、
+#           input_boolean.wu_lou_bao_quan_auto_enable（無人在家自動盯防，關閉後只剩手動開啟的防禦）、
+#           input_boolean.wu_lou_bao_quan_siren_enable（手動防禦觸發時 HomePod 警報廣播，關閉只發 LINE 與影片）。
 # - V4.2.2（2026-10-23）：依 SOP-20 新增 HA 重啟接手（ha_start）：重啟時自動復位解除開關旗標，避免重啟殘留解除狀態。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # - V3.3.1：修補版；補強手動執行時 trigger 未定義防呆，並修復 LINE user_id unknown 時 fallback 失效。
@@ -11,13 +16,13 @@
 # ─────────────────────────────────────────────────────────────
 
 - id: ai_08_5a_5f_security_webhook_guard
-  alias: 08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.2)
+  alias: 08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.3)
   description: >
     五樓保全 AI 管理流程：只利用 5fbedroomline / 5fstudyroomline / 5fstairsline
     的跨線時間鏈判斷是否進入房間防區，避免原感應器造成誤報；支援手動強防禦、無人在家自動盯防、手動解除復位與 LINE 分級防呆。
   mode: restart
   variables:
-    automation_version: "V4.2.2"
+    automation_version: "V4.2.3"
     trigger_kind: "{{ trigger.id if trigger is defined and trigger is not none else 'unknown' }}"
     now_ts: "{{ as_timestamp(now()) }}"
     last_bedroom_ts: "{{ as_timestamp(states('input_datetime.topfloor_bedroom_line_last_triggered'), 0) }}"
@@ -30,8 +35,11 @@
       {% set uid = states('sensor.line_bot_target_user_id') %}
       {{ uid if uid not in ['unknown', 'unavailable', 'none', 'None', ''] else 'C26ff4e9d30159ba5264a1676f46f8f86' }}
     line_user_valid: "{{ line_user_id not in ['unknown', 'unavailable', 'none', 'None', '', none] }}"
-    manual_guard: "{{ is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') }}"
-    auto_guard: "{{ is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'off') and is_state('binary_sensor.at_home_kenny', 'off') }}"
+    guard_enabled: "{{ not is_state('input_boolean.wu_lou_bao_quan_enable', 'off') }}"
+    manual_guard: "{{ guard_enabled and is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') }}"
+    auto_guard: >-
+      {{ guard_enabled and not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off')
+         and is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'off') and is_state('binary_sensor.at_home_kenny', 'off') }}
     defense_active: "{{ manual_guard or auto_guard }}"
     important_line_allowed: "{{ is_state('input_boolean.notify_line_important_enable', 'on') }}"
     emergency_line_allowed: "{{ is_state('input_boolean.notify_line_emergency_enable', 'on') }}"
@@ -39,6 +47,11 @@
     - id: ha_start
       trigger: homeassistant
       event: start
+    # V4.2.3：總開關關閉 → 中止正在進行的流程（mode restart），之後不再運作
+    - id: disable
+      trigger: state
+      entity_id: input_boolean.wu_lou_bao_quan_enable
+      to: 'off'
     - id: manual_clear
       trigger: state
       entity_id: input_boolean.wu_lou_bao_quan_jie_chu_kai_guan
@@ -55,8 +68,21 @@
       platform: webhook
       webhook_id: 5fstairsline
       local_only: true
-  conditions: []
+  conditions:
+    - condition: template
+      alias: 五樓保全總開關（關閉就不運作）
+      value_template: "{{ trigger_kind == 'disable' or not is_state('input_boolean.wu_lou_bao_quan_enable', 'off') }}"
   actions:
+    - if:
+        - condition: template
+          value_template: "{{ trigger_kind == 'disable' }}"
+      then:
+        - action: logbook.log
+          data:
+            name: 五樓保全
+            message: 總開關關閉，五樓保全停止運作
+          continue_on_error: true
+        - stop: 總開關關閉
     - if:
         - condition: template
           value_template: "{{ trigger_kind == 'ha_start' }}"
@@ -192,7 +218,7 @@
     - choose:
         - conditions:
             - condition: template
-              value_template: "{{ manual_guard }}"
+              value_template: "{{ manual_guard and not is_state('input_boolean.wu_lou_bao_quan_siren_enable', 'off') }}"
           sequence:
             - action: media_player.volume_set
               target:

@@ -1,0 +1,12 @@
+# 五樓（頂樓）保全開關（2026-12-12）
+# 給 08-5A五樓保全系統AI 用：總開關、無人在家自動盯防、警報廣播。新增時預設打開（維持原本行為）。
+input_boolean:
+  wu_lou_bao_quan_enable:
+    name: 五樓保全｜總開關
+    icon: mdi:shield-home
+  wu_lou_bao_quan_auto_enable:
+    name: 五樓保全｜無人在家自動盯防
+    icon: mdi:shield-account
+  wu_lou_bao_quan_siren_enable:
+    name: 五樓保全｜手動防禦時警報廣播
+    icon: mdi:bullhorn
