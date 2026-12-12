@@ -1,3 +1,6 @@
 {
-  "automation.ai_miaoli_weather_disaster_notify": "on"
+ "automation.ai_miaoli_weather_disaster_notify": "on",
+ "input_boolean.wu_lou_bao_quan_enable": "on",
+ "input_boolean.wu_lou_bao_quan_auto_enable": "on",
+ "input_boolean.wu_lou_bao_quan_siren_enable": "on"
 }

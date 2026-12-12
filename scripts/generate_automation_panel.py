@@ -93,7 +93,7 @@ HELPER_RULES = [
     ("scene", r"leave_notice|anti_down_|noise_warning|auto_scene_|scene_morning_|scene_verify|scene_window_|scene_sunrise|scene_sunset|weather_sun_|aqara_|google_scene|hk_scene|scene_origin|input_button\.(night|li_jia|morning|dao_jia)|collection_of_homekit"),
     ("notify", r"notify_|announce_|eew_|disaster_item_memory|line_bot|mood_|ambient_|scene_announce|notif_title|garage_arrival|garage_away"),
     ("air_fan", r"air_ai|air_pm|air_door|air_manual|env_alert|env_co|env_temp|fan|feng_shan|summer_|^input_number\.(ac_|enter_|night_cold|morning_reopen)|effective_apparent|living_room"),
-    ("system", r"tv_ir_power|tv_keepalive|maintenance_until|maintenance_broadcast|maintenance_master|v41_phone|tw_makeup|system_stability|ai_00_01|tesla|at_home|tracker|ai_version|ai_manual|automation_(package|framework)|homekit_framework|ai_leave_version|floorplan|collection|last_disaster"),
+    ("system", r"tv_ir_power|tv_keepalive|maintenance_until|maintenance_broadcast|maintenance_master|v41_phone|tw_makeup|system_stability|ai_00_01|ai_00_2u|tesla|at_home|tracker|ai_version|ai_manual|automation_(package|framework)|homekit_framework|ai_leave_version|floorplan|collection|last_disaster"),
 ]
 # 「內部狀態」：由自動化自動維護，不是給人調整的（旗標、時間戳、紀錄、計時器、計數器、記憶值…）
 INTERNAL_RE = re.compile(
@@ -1143,6 +1143,7 @@ def overview_sections(autos, stale):
                 ("switch.can_ting_homepodcha_zuo", "客廳 HomePod 插座"),
                 ("switch.ding_lou_homepodcha_zuo", "頂樓 HomePod 插座")]
     top = [("input_boolean.topfloor_motion_pause", "頂樓感應暫停"), ("input_boolean.sleep_silent_active", "頂樓深夜熟睡手動鎖"),
+           ("input_boolean.wu_lou_bao_quan_enable", "五樓保全｜總開關"),
            ("input_boolean.wu_lou_bao_quan_xi_tong_kai_guan", "五樓保全系統手動開啟"),
            ("input_boolean.wu_lou_bao_quan_jie_chu_kai_guan", "五樓保全系統手動復位"),
            ("input_boolean.debug_topfloor_kenny", "頂樓自動化 Debug 模式")]
