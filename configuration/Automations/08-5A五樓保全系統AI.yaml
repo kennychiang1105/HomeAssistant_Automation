@@ -4,10 +4,9 @@
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
 # - V4.2.4（2026-12-12）：修正 12-12 12:43／12:49 有人進 Kenny 房間卻沒警報（樓梯線漏抓、書房線距離 173 秒，舊的「15 秒跨線時間鏈」不成立）。
-#           改為：房門跨線、或頂樓攝影機 AI 判斷消失在房門（→ bedroom）都算進房，交給 script.wu_lou_bao_quan_room_entry 判斷；
-#           只有 Kenny 本人進房才豁免：進房前後其他家人手機連上頂樓 AP、或 Kenny 不在家 → 警報；Kenny 在家且沒有其他家人手機上頂樓 → 豁免。
-#           自動盯防不再限定「無人在家」（Kenny 在家時也盯防，只豁免 Kenny 本人）。
-#           警報與後續等待移到腳本（mode single），本自動化只負責記錄跨線時間、手動解除、總開關。
+#           改為：房門跨線、或頂樓攝影機模型判斷消失在房門（→ bedroom）都算進房，交給 script.wu_lou_bao_quan_room_entry；
+#           Kenny 在家就豁免（不管是誰）；Kenny 不在家 → 警報（15 秒內 Kenny 剛好回家則豁免），通知附上模型判斷結果（模型確認／只有房門線）。
+#           手動防禦不豁免。警報與後續等待移到腳本（mode single），本自動化只負責記錄跨線時間、手動解除、總開關。
 # - V4.2.3（2026-12-12）：新增開關（packages/v45_topfloor_security.yaml）：
 #           input_boolean.wu_lou_bao_quan_enable（總開關，關閉＝整個 08-5A 不運作（含手動開啟、手動解除）；關閉當下會中止正在進行的警報流程；
 #           跨線時間由 08-5J／08-5F 照常記錄，樓梯燈與動線推理不受影響）、
@@ -23,8 +22,8 @@
 - id: ai_08_5a_5f_security_webhook_guard
   alias: 08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.4)
   description: >
-    五樓保全 AI 管理流程：房門跨線（5fbedroomline）或頂樓攝影機 AI 判斷進房時，交給
-    script.wu_lou_bao_quan_room_entry 判斷是否為 Kenny 本人（只有 Kenny 本人豁免）；
+    五樓保全 AI 管理流程：房門跨線（5fbedroomline）或頂樓攝影機模型判斷進房時，交給
+    script.wu_lou_bao_quan_room_entry 警報（Kenny 在家就豁免，手動防禦不豁免，通知附模型判斷）；
     同時記錄三條跨線時間、處理手動解除與總開關。
   mode: restart
   variables:
@@ -33,7 +32,8 @@
     guard_enabled: "{{ not is_state('input_boolean.wu_lou_bao_quan_enable', 'off') }}"
     manual_guard: "{{ guard_enabled and is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') }}"
     auto_guard: >-
-      {{ guard_enabled and not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') }}
+      {{ guard_enabled and not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off')
+         and is_state('binary_sensor.at_home_kenny', 'off') }}
     defense_active: "{{ manual_guard or auto_guard }}"
   triggers:
     - id: ha_start

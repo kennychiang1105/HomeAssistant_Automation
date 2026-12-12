@@ -61,7 +61,7 @@
 | `configuration/Automations/06環境異常通知AI.yaml` | `06環境異常通知AI (V4.1.6)` | `ai_06_env_alert_v41` | `V4.1.6` |
 | `configuration/Automations/07空氣清淨機整合AI.yaml` | `07空氣清淨機整合AI (V4.2.0)` | `ai_07_air_purifier_v41` | `V4.2.0` |
 | `configuration/Automations/08-5A五樓保全系統AI.yaml` | `08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.4)` | `ai_08_5a_5f_security_webhook_guard` | `V4.2.4` |
-| `configuration/Automations/08-5C頂樓樓梯感應燈AI.yaml` | `08-5C頂樓樓梯感應燈AI (V4.1.8) / 08-5C頂樓樓梯感應燈自動關閉AI (V4.0.0) / 08-5C頂樓樓梯燈解除深夜亮度AI (V4.1.5)` | `ai_08_5c_topfloor_stairs_motion_light` / `ai_08_5c_topfloor_stairs_motion_light_auto_off` / `ai_08_5c_stairs_leave_night_level` | `V4.1.8` / `V4.0.0` / `V4.1.5` |
+| `configuration/Automations/08-5C頂樓樓梯感應燈AI.yaml` | `08-5C頂樓樓梯感應燈AI (V4.1.9) / 08-5C頂樓樓梯感應燈自動關閉AI (V4.0.0) / 08-5C頂樓樓梯燈解除深夜亮度AI (V4.1.5)` | `ai_08_5c_topfloor_stairs_motion_light` / `ai_08_5c_topfloor_stairs_motion_light_auto_off` / `ai_08_5c_stairs_leave_night_level` | `V4.1.9` / `V4.0.0` / `V4.1.5` |
 | `configuration/Automations/08-5F頂樓自動上下樓情境AI.yaml` | `08-5F頂樓自動上下樓情境AI (V4.1.6) / 08-5F頂樓下樓補判AI (V4.0.1)` | `ai_topfloor_stairs_scene` / `ai_topfloor_down_assist_v4` | `V4.1.6` / `V4.0.1` |
 | `configuration/Automations/08-5G書房燈感應AI.yaml` | `08-5G 書房燈感應AI (V4.1.5) / 08-5G 書房燈關閉AI (V4.1.5) / 08-5G 書房燈無人檢查AI (V4.1.5) / 08-5G 書房回房間關燈AI (V4.1.5)` | `ai_08_5g_study_motion_light` / `ai_08_5g_study_light_off_v4` / `ai_08_5g_study_vacancy_check` / `ai_08_5g_study_to_room_off` | `V4.1.5` / `V4.1.5` / `V4.1.5` / `V4.1.5` |
 | `configuration/Automations/08-5H頂樓深夜熟睡情境AI.yaml` | `08-5H頂樓深夜熟睡情境AI (V4.3.0) / 08-5H頂樓深夜熟睡鎖管理AI (V4.2.1)` | `ai_08_5h_topfloor_deep_sleep_scene_guard` / `ai_08_5h_topfloor_sleep_lock_manager` | `V4.3.0` / `V4.2.1` |
@@ -313,10 +313,11 @@
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
 
-## 本次調整（V4.5.7 重新發布 - 2026-12-12：五樓保全只豁免 Kenny 本人）
+## 本次調整（V4.5.7 重新發布 - 2026-12-12：五樓保全進房判斷、頂樓樓梯燈偏暗）
 
-- `08-5A五樓保全系統AI` 升級至 `V4.2.4`：修正 12-12 12:43／12:49 有人進 Kenny 房間卻沒警報（樓梯線漏抓、書房線相隔 173 秒，舊的 15 秒跨線時間鏈不成立）。房門跨線、或頂樓攝影機 AI 判斷消失在房門（`input_text.topfloor_cam_ai_exit_last` → bedroom）都算進房，交給新腳本 `script.wu_lou_bao_quan_room_entry`（mode single）判斷。
-- 只有 Kenny 本人進房才豁免：進房前 60 秒～後 90 秒內 Jerry／Iris／Elay 手機連上頂樓 AP → 警報；Kenny 不在家 → 警報；Kenny 在家且沒有其他家人手機上頂樓 → 豁免（Kenny 手機常停在四樓 AP，所以不以「Kenny 手機在頂樓」當豁免條件；回測過去 6 週 771 次進房，只有 12-12 Jerry 兩次會發警報）。自動盯防不再限定無人在家，開關改名「五樓保全｜自動盯防（只豁免 Kenny）」。
+- `08-5A五樓保全系統AI` 升級至 `V4.2.4`：修正 12-12 12:43／12:49 Kenny 不在家時有人進房間卻沒警報（樓梯線漏抓、書房線相隔 173 秒，舊的 15 秒跨線時間鏈不成立）。房門跨線、或頂樓攝影機模型判斷消失在房門（`input_text.topfloor_cam_ai_exit_last` → bedroom）都算進房，交給新腳本 `script.wu_lou_bao_quan_room_entry`（mode single）。
+- 規則：Kenny 在家就豁免（不管是誰）；Kenny 不在家 → 警報（15 秒內剛好回家則豁免）；手動防禦不豁免。搭配模型：房門跨線後等最多 15 秒看攝影機模型是否也判斷進房，通知附上模型結果（模型確認／往樓梯可能是出房間／只有房門線）。
+- `08-5C頂樓樓梯感應燈AI` 升級至 `V4.1.9`：修正頂樓樓梯燈白天一直停在深夜亮度（60%／3000K）。12-12 10:40 實體按鈕先開 4F 樓梯燈並清掉「用過深夜亮度」旗標，感應開頂樓樓梯燈時就沒調回平常亮度，燈況記憶又把深夜值記成平常值。改為每盞燈各自看燈泡記住的亮度／色溫是否為深夜值，且燈況記憶是深夜值時改用面板「起床後」參數。
 
 ## 本次調整（V4.5.7 重新發布 - 2026-12-12：五樓保全新增開關、自動化管理面板）
 
