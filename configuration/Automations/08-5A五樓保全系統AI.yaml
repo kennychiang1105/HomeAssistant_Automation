@@ -1,12 +1,17 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 08-5A五樓保全系統AI (V4.2.3)
+# 08-5A五樓保全系統AI (V4.2.4)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.2.4（2026-12-12）：修正 12-12 12:43／12:49 有人進 Kenny 房間卻沒警報（樓梯線漏抓、書房線距離 173 秒，舊的「15 秒跨線時間鏈」不成立）。
+#           改為：房門跨線、或頂樓攝影機模型判斷消失在房門（→ bedroom）都算進房，交給 script.wu_lou_bao_quan_room_entry；
+#           Kenny 在家就豁免（不管是誰）；Kenny 不在家 → 警報（15 秒內 Kenny 剛好回家則豁免），通知附上模型判斷結果（模型確認／只有房門線）。
+#           手動防禦不豁免。警報與後續等待移到腳本（mode single），本自動化只負責記錄跨線時間、手動解除、總開關。
+#           新增狀態實體 sensor.wu_lou_bao_quan_status（3D 畫面房門燈光、側欄「五樓保全」）；手動解除／總開關關閉／HA 重啟時把警報中等級歸「無」。
 # - V4.2.3（2026-12-12）：新增開關（packages/v45_topfloor_security.yaml）：
 #           input_boolean.wu_lou_bao_quan_enable（總開關，關閉＝整個 08-5A 不運作（含手動開啟、手動解除）；關閉當下會中止正在進行的警報流程；
 #           跨線時間由 08-5J／08-5F 照常記錄，樓梯燈與動線推理不受影響）、
-#           input_boolean.wu_lou_bao_quan_auto_enable（無人在家自動盯防，關閉後只剩手動開啟的防禦）、
+#           input_boolean.wu_lou_bao_quan_auto_enable（自動盯防，關閉後只剩手動開啟的防禦）、
 #           input_boolean.wu_lou_bao_quan_siren_enable（手動防禦觸發時 HomePod 警報廣播，關閉只發 LINE 與影片）。
 # - V4.2.2（2026-10-23）：依 SOP-20 新增 HA 重啟接手（ha_start）：重啟時自動復位解除開關旗標，避免重啟殘留解除狀態。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
@@ -16,38 +21,26 @@
 # ─────────────────────────────────────────────────────────────
 
 - id: ai_08_5a_5f_security_webhook_guard
-  alias: 08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.3)
+  alias: 08-5A 五樓保全系統AI Webhook精準防禦 (V4.2.4)
   description: >
-    五樓保全 AI 管理流程：只利用 5fbedroomline / 5fstudyroomline / 5fstairsline
-    的跨線時間鏈判斷是否進入房間防區，避免原感應器造成誤報；支援手動強防禦、無人在家自動盯防、手動解除復位與 LINE 分級防呆。
+    五樓保全 AI 管理流程：房門跨線（5fbedroomline）或頂樓攝影機模型判斷進房時，交給
+    script.wu_lou_bao_quan_room_entry 警報（Kenny 在家就豁免，手動防禦不豁免，通知附模型判斷）；
+    同時記錄三條跨線時間、處理手動解除與總開關。
   mode: restart
   variables:
-    automation_version: "V4.2.3"
+    automation_version: "V4.2.4"
     trigger_kind: "{{ trigger.id if trigger is defined and trigger is not none else 'unknown' }}"
-    now_ts: "{{ as_timestamp(now()) }}"
-    last_bedroom_ts: "{{ as_timestamp(states('input_datetime.topfloor_bedroom_line_last_triggered'), 0) }}"
-    last_study_ts: "{{ as_timestamp(states('input_datetime.topfloor_studyroom_line_last_triggered'), 0) }}"
-    last_stairs_ts: "{{ as_timestamp(states('input_datetime.topfloor_stairs_line_last_triggered'), 0) }}"
-    bedroom_zone_alarm: >-
-      {{ (trigger_kind == 'bedroom_line' and (now_ts | float - [last_study_ts | float, last_stairs_ts | float] | max) <= 15)
-         or (trigger_kind in ['studyroom_line', 'stairs_line'] and (now_ts | float - last_bedroom_ts | float) <= 15) }}
-    line_user_id: >-
-      {% set uid = states('sensor.line_bot_target_user_id') %}
-      {{ uid if uid not in ['unknown', 'unavailable', 'none', 'None', ''] else 'C26ff4e9d30159ba5264a1676f46f8f86' }}
-    line_user_valid: "{{ line_user_id not in ['unknown', 'unavailable', 'none', 'None', '', none] }}"
     guard_enabled: "{{ not is_state('input_boolean.wu_lou_bao_quan_enable', 'off') }}"
     manual_guard: "{{ guard_enabled and is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') }}"
     auto_guard: >-
       {{ guard_enabled and not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off')
-         and is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'off') and is_state('binary_sensor.at_home_kenny', 'off') }}
+         and is_state('binary_sensor.at_home_kenny', 'off') }}
     defense_active: "{{ manual_guard or auto_guard }}"
-    important_line_allowed: "{{ is_state('input_boolean.notify_line_important_enable', 'on') }}"
-    emergency_line_allowed: "{{ is_state('input_boolean.notify_line_emergency_enable', 'on') }}"
   triggers:
     - id: ha_start
       trigger: homeassistant
       event: start
-    # V4.2.3：總開關關閉 → 中止正在進行的流程（mode restart），之後不再運作
+    # V4.2.3：總開關關閉 → 中止正在進行的流程，之後不再運作
     - id: disable
       trigger: state
       entity_id: input_boolean.wu_lou_bao_quan_enable
@@ -68,15 +61,36 @@
       platform: webhook
       webhook_id: 5fstairsline
       local_only: true
+    # V4.2.4：頂樓攝影機 AI 判斷人消失在房門（房門線漏抓時也能抓到）
+    - id: cam_exit
+      trigger: state
+      entity_id: input_text.topfloor_cam_ai_exit_last
   conditions:
     - condition: template
       alias: 五樓保全總開關（關閉就不運作）
       value_template: "{{ trigger_kind == 'disable' or not is_state('input_boolean.wu_lou_bao_quan_enable', 'off') }}"
+    - condition: template
+      alias: 攝影機 AI 只看「→ bedroom」
+      value_template: >-
+        {{ trigger_kind != 'cam_exit'
+           or (trigger.to_state is not none and trigger.from_state is not none
+               and trigger.to_state.state != trigger.from_state.state
+               and '→ bedroom' in trigger.to_state.state) }}
   actions:
     - if:
         - condition: template
           value_template: "{{ trigger_kind == 'disable' }}"
       then:
+        - action: script.turn_off
+          target:
+            entity_id: script.wu_lou_bao_quan_room_entry
+          continue_on_error: true
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.wu_lou_bao_quan_alarm_level
+          data:
+            option: 無
+          continue_on_error: true
         - action: logbook.log
           data:
             name: 五樓保全
@@ -88,6 +102,13 @@
           value_template: "{{ trigger_kind == 'ha_start' }}"
       then:
         - delay: "00:00:30"
+        # 重啟時警報流程已中斷：狀態實體的「警報中」回到「無」
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.wu_lou_bao_quan_alarm_level
+          data:
+            option: 無
+          continue_on_error: true
         - if:
             - condition: state
               entity_id: input_boolean.wu_lou_bao_quan_jie_chu_kai_guan
@@ -107,6 +128,16 @@
             - condition: template
               value_template: "{{ trigger_kind == 'manual_clear' }}"
           sequence:
+            - action: script.turn_off
+              target:
+                entity_id: script.wu_lou_bao_quan_room_entry
+              continue_on_error: true
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.wu_lou_bao_quan_alarm_level
+              data:
+                option: 無
+              continue_on_error: true
             - action: media_player.media_stop
               target:
                 entity_id:
@@ -153,160 +184,16 @@
                 entity_id: input_datetime.topfloor_stairs_line_last_triggered
               data:
                 datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
-    - choose:
-        - conditions:
-            - condition: template
-              value_template: "{{ not defense_active }}"
-          sequence:
-            - stop: 五樓保全防禦未成立，忽略本次 Webhook 跨線。
-        - conditions:
-            - condition: template
-              value_template: "{{ not bedroom_zone_alarm }}"
-          sequence:
-            - stop: Webhook 時間鏈未推理為進入房間防區，避免誤報。
-    - choose:
-        - conditions:
-            - condition: template
-              value_template: "{{ manual_guard and line_user_valid and emergency_line_allowed }}"
-          sequence:
-            - action: script.send_line_to_user
-              data:
-                user_id: "{{ line_user_id }}"
-                payload: >-
-                  [
-                    {"type":"text","text":"【五樓保全系統AI (V4.0.0)】緊急 Urgent ‼️"},
-                    {"type":"text","text":"五樓保全警告：手動模式防守中，Webhook 判定房間防區遭強行闖入！"},
-                    {"type":"text","text":"系統已立即播放警報與語音警告，請盡快確認五樓狀況。"}
-                  ]
-            - action: script.turn_on
-              target:
-                entity_id: script.garage_video_line
-              data:
-                variables:
-                  user_id: "{{ line_user_id }}"
-                  camera: camera.wu_lou_she_ying_ji_high
-        - conditions:
-            - condition: template
-              value_template: "{{ auto_guard and line_user_valid and important_line_allowed }}"
-          sequence:
-            - action: script.send_line_to_user
-              data:
-                source: "08-5A 五樓保全系統AI Webhook精準防禦 (V4.0.0)"
-                user_id: "{{ line_user_id }}"
-                payload: >-
-                  [
-                    {"type":"text","text":"【五樓保全系統AI (V4.0.0)】重要 Important ❗"},
-                    {"type":"text","text":"五樓保全提示：無人在家自動盯防中，Webhook 判定房間防區有人員進入。"},
-                    {"type":"text","text":"本次判定只使用跨線時間鏈，已避開一般感應器誤報。"}
-                  ]
-            - action: script.turn_on
-              target:
-                entity_id: script.garage_video_line
-              data:
-                variables:
-                  user_id: "{{ line_user_id }}"
-                  camera: camera.wu_lou_she_ying_ji_high
-      default:
-        - action: script.notify_dispatch
+    - if:
+        - condition: template
+          value_template: "{{ trigger_kind in ['bedroom_line', 'cam_exit'] and defense_active }}"
+      then:
+        # 交給腳本判斷（mode single：判斷或警報進行中不會重複觸發；本自動化 restart 也不會中斷它）
+        - action: script.turn_on
+          target:
+            entity_id: script.wu_lou_bao_quan_room_entry
           data:
-            level: emergency
-            line: false
-            source: "08-5A 五樓保全系統AI Webhook精準防禦 (V4.0.0)"
-            version: "{{ automation_version | default('', true) }}"
-            title: 五樓保全 LINE 未發送
-            message: Webhook 精準報警已成立，但 LINE user_id 無效或對應分級開關關閉。
-    - choose:
-        - conditions:
-            - condition: template
-              value_template: "{{ manual_guard and not is_state('input_boolean.wu_lou_bao_quan_siren_enable', 'off') }}"
-          sequence:
-            - action: media_player.volume_set
-              target:
-                entity_id:
-                  - media_player.ke_ting_homepod
-                  - media_player.ding_lou_homepod
-              data:
-                volume_level: 0.65
-            - action: script.announce
-              data:
-                level: emergency
-                kind: security
-                message: "五樓保全警告，房間防區已觸發，請立即離開。"
-    - wait_for_trigger:
-        - id: leave_5f_by_stairs
-          platform: webhook
-          webhook_id: 5fstairsline
-          local_only: true
-        - id: manual_clear_during_alarm
-          trigger: state
-          entity_id: input_boolean.wu_lou_bao_quan_jie_chu_kai_guan
-          to: 'on'
-      timeout: "00:10:00"
-      continue_on_timeout: true
-    - choose:
-        - conditions:
-            - condition: template
-              value_template: "{{ wait.trigger is defined and wait.trigger is not none and wait.trigger.id == 'manual_clear_during_alarm' }}"
-          sequence:
-            - action: media_player.media_stop
-              target:
-                entity_id:
-                  - media_player.guang_bo_qun_zu_all
-                  - media_player.ke_ting_homepod
-                  - media_player.ding_lou_homepod
-            - action: input_boolean.turn_off
-              target:
-                entity_id: input_boolean.wu_lou_bao_quan_jie_chu_kai_guan
-            - stop: 警報期間收到手動解除，已終止。
-    - wait_for_trigger:
-        - trigger: state
-          entity_id: binary_sensor.wu_lou_she_ying_ji_person_detected
-          to: 'off'
-          for: "00:02:00"
-      timeout: "00:05:00"
-      continue_on_timeout: true
-    - choose:
-        - conditions:
-            - condition: state
-              entity_id: binary_sensor.wu_lou_she_ying_ji_person_detected
-              state: 'off'
-              for: "00:02:00"
-          sequence:
-            - action: media_player.media_stop
-              target:
-                entity_id:
-                  - media_player.guang_bo_qun_zu_all
-                  - media_player.ke_ting_homepod
-                  - media_player.ding_lou_homepod
-            - choose:
-                - conditions:
-                    - condition: template
-                      value_template: "{{ line_user_valid and (manual_guard or important_line_allowed) }}"
-                  sequence:
-                    - action: script.send_line_to_user
-                      data:
-                        source: "08-5A 五樓保全系統AI Webhook精準防禦 (V4.0.0)"
-                        user_id: "{{ line_user_id }}"
-                        payload: >-
-                          [
-                            {"type":"text","text":"【五樓保全系統AI (V4.0.0)】重要 Important ❗"},
-                            {"type":"text","text":"五樓保全回報：疑似人員已離開，防區持續 2 分鐘無動靜。"},
-                            {"type":"text","text":"警報已自動解除，系統重新回復盯防。"}
-                          ]
-              default:
-                - action: script.notify_dispatch
-                  data:
-                    level: emergency
-                    line: false
-                    source: "08-5A 五樓保全系統AI Webhook精準防禦 (V4.0.0)"
-                    version: "{{ automation_version | default('', true) }}"
-                    title: 五樓保全復位 LINE 未發送
-                    message: 自動解除通知未發送：user_id 無效或對應 LINE 開關關閉。
-            - action: script.notify_dispatch
-              data:
-                level: emergency
-                line: false
-                source: "08-5A 五樓保全系統AI Webhook精準防禦 (V4.0.0)"
-                version: "{{ automation_version | default('', true) }}"
-                title: 五樓保全自動解除
-                message: 五樓防區持續 2 分鐘無動靜，警報已自動停止並回復盯防。
+            variables:
+              source: "{{ trigger_kind }}"
+              detail: >-
+                {{ trigger.to_state.state if trigger_kind == 'cam_exit' else 'webhook 5fbedroomline' }}

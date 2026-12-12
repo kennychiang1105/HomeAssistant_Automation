@@ -1,4 +1,8 @@
-/* Floorplan V4.2.5 (UI4.5) - real 3D view
+/* Floorplan V4.2.6 (UI4.5) - real 3D view
+ * V4.2.6（2026-12-12，AI 4.5）：①5F 房間門口（平面圖折門 x 606.5、y 312～387）加一條保全燈光（地面燈條＋向上淡出的光幕＋地面光暈），
+ *   顏色照 sensor.wu_lou_bao_quan_status（五樓保全）的 color／color2：豁免綠、嚴格警戒紫紅、警戒中紅、警戒解除綠、
+ *   緊急警報紫紅＋洋紅閃、一般警報紅＋藍閃、故障黃、嚴重故障黃＋白閃（color2 有值就兩色交替）。位置可用樓層設定 security_beams 覆寫。
+ *   ②側欄保全狀態在「保全系統」下面加「五樓保全」（點一下開實體資訊，圖示顏色同燈光，警報／嚴重故障時圖示閃爍）。
  * V4.2.5（2026-12-06，AI 4.5）：修正車燈光暈位置跑掉——原本光暈放在「整台車最後端（車牌／保險桿）再往後」、高度取燈材質整個範圍的中間，
  *   Tesla 的紅燈材質還包含保險桿下方的反光片，結果尾燈光暈比車身後緣再往後約 25 公分、偏低約 22 公分，浮在車外（頭燈同樣浮在車頭前方）。
  *   改成照燈材質的頂點算：車尾（或車頭）那一半、左右各取重心的高度與側向位置，前後方向貼在燈面外側；Tesla 另外排除高度分開的低群
@@ -32,6 +36,19 @@ const carLamp = (m, on, onHex, offHex) => {
   if (!m) return;
   if (Array.isArray(m)) { for (const x of m) { if (x.emissive) { x.emissive.setHex(on ? onHex : 0x000000); x.emissiveIntensity = on ? 2.2 : 1; } } return; }
   m.color.setHex(on ? onHex : offHex);
+};
+// V4.2.6 五樓保全燈光：預設放在 5F 房間門口（平面圖折門），樓層設定 security_beams: [{entity, x1, y1, x2, y2}] 可覆寫
+const SEC_ENTITY = "sensor.wu_lou_bao_quan_status";
+const SEC_BEAMS = { "5F": [{ entity: SEC_ENTITY, x1: 606.5, y1: 313, x2: 606.5, y2: 386 }] };
+// 狀態實體沒給顏色時的備用色（code → [主色, 閃爍第二色]）
+const SEC_COLORS = { disabled: ["#2ecc40"], manual: ["#c71585"], auto: ["#ff1a1a"], idle: ["#2ecc40"],
+  alarm_emergency: ["#c71585", "#ff00ff"], alarm_important: ["#ff1a1a", "#1e6bff"], fault: ["#ffcc00"], critical: ["#ffcc00", "#ffffff"] };
+const secPalette = (s) => {
+  const a = s?.attributes || {};
+  const fb = SEC_COLORS[a.code] || SEC_COLORS.fault;
+  const c1 = /^#[0-9a-f]{6}$/i.test(a.color || "") ? a.color : fb[0];
+  const c2 = /^#[0-9a-f]{6}$/i.test(a.color2 || "") ? a.color2 : (a.color ? "" : fb[1] || "");
+  return c2 ? [c1, c2] : [c1];
 };
 let threePromise = null;
 const loadThree = () => {
@@ -1831,10 +1848,36 @@ class FloorplanV43D extends HTMLElement {
         decals[d.entity] = m;
       }
     }
+    // V4.2.6 五樓保全燈光：地面燈條（實心）＋向上淡出的光幕＋地面光暈，三者同色；顏色／閃爍在 hass 更新與 _tickFlow 處理
+    if (!this._beamTex) {                                       // 光幕：下亮上暗（加成混色，黑＝透明）
+      const c = document.createElement("canvas"); c.width = 4; c.height = 64;
+      const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, "#000"); gr.addColorStop(0.55, "#2a2a2a"); gr.addColorStop(1, "#fff");
+      x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+      this._beamTex = new THREE.CanvasTexture(c);
+    }
+    const beams = [];
+    for (const b of fl.security_beams || SEC_BEAMS[fl.label] || []) {
+      const dx = b.x2 - b.x1, dy = b.y2 - b.y1, len = Math.hypot(dx, dy);
+      if (!len) continue;
+      const bg = new THREE.Group();
+      bg.position.set((b.x1 + b.x2) / 2, 0, (b.y1 + b.y2) / 2);
+      bg.rotation.y = -Math.atan2(dy, dx);                     // 本地 X 軸沿著線
+      const add = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
+      const coreM = new THREE.MeshBasicMaterial({ color: 0x8e8e93 });
+      const core = new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 1.6), coreM); core.position.y = 0.7; bg.add(core);
+      const curtM = new THREE.MeshBasicMaterial({ color: 0x8e8e93, map: this._beamTex, opacity: 0.75, side: THREE.DoubleSide, ...add });
+      const curt = new THREE.Mesh(new THREE.PlaneGeometry(len, 30), curtM); curt.position.y = 15.5; bg.add(curt);
+      const haloM = new THREE.MeshBasicMaterial({ color: 0x8e8e93, map: this._glowTex, opacity: 0.8, ...add });
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(len + 26, 44), haloM); halo.rotation.x = -Math.PI / 2; halo.position.y = 1.3; bg.add(halo);
+      bg.visible = false;                                      // 狀態實體讀到才顯示
+      inner.add(bg);
+      beams.push({ b, g: bg, mats: [coreM, curtM, haloM], pal: ["#8e8e93"], ph: -1 });
+    }
     // everything except the plan shell (slab, walls) and the light glow is "detail" and is hidden in the whole-house view
-    const keep = new Set([plan, ...Object.values(decals)]);
+    const keep = new Set([plan, ...Object.values(decals), ...beams.map((x) => x.g)]);
     const detail = inner.children.filter((c) => !keep.has(c));
-    return { group, decals, doors, hinged, sensors, fixtures, chargers, cars, aps, detail, fl, inner };
+    return { group, decals, doors, hinged, sensors, fixtures, chargers, cars, aps, detail, fl, inner, beams };
   }
 
   // parametric furniture in plan coordinates (x/y = north-west corner, w along x, h along y)
@@ -3797,6 +3840,14 @@ class FloorplanV43D extends HTMLElement {
         mesh.material.color.setHex(hex);
         mesh.material.opacity = op;
       }
+      for (const bm of g.beams || []) {                            // V4.2.6 五樓保全燈光
+        const s = st[bm.b.entity];
+        bm.g.visible = !!s;
+        if (!s) continue;
+        bm.pal = secPalette(s);
+        bm.ph = -1;                                                 // 下一幀由 _tickFlow 套色（單色也一樣）
+        for (const m of bm.mats) m.color.set(bm.pal[0]);
+      }
     });
     for (const pr of this._persons || []) {
       const home = st[`binary_sensor.at_home_${pr.p.id}`]?.state === "on";
@@ -3842,6 +3893,14 @@ class FloorplanV43D extends HTMLElement {
         lp._turnOn = on;
         carLamp(lp.turn, on, 0xffb000, 0x6b4a14);
         for (const s of lp.glow.turn) s.visible = on;
+        this._dirty = true;
+      }
+      for (const bm of g.beams || []) {                            // V4.2.6 五樓保全燈光：兩色時約每 0.35 秒交替
+        if (!bm.g.visible) continue;
+        const ph = bm.pal.length > 1 ? Math.floor(t / 0.35) % 2 : 0;
+        if (ph === bm.ph) continue;
+        bm.ph = ph;
+        for (const m of bm.mats) m.color.set(bm.pal[ph]);
         this._dirty = true;
       }
     }
@@ -4329,6 +4388,8 @@ class FloorplanV4Sidebar extends HTMLElement {
         .row2 .v { font:600 11.5px sans-serif; color:var(--secondary-text-color); }
         .row2.ok ha-icon { color:#43a047; } .row2.warn ha-icon { color:#FFB900; } .row2.bad { background:rgba(229,57,53,.25); }
         .row2.bad ha-icon { color:#e53935; }
+        .row2.flash ha-icon { animation:secflash .7s steps(1, end) infinite; }
+        @keyframes secflash { 0% { color:var(--c1); } 50% { color:var(--c2); } }
         .ppl { display:grid; grid-template-columns:1fr 1fr; gap:2px 6px; align-content:start; }
         .ppl .row { padding:2px 2px; gap:6px; } .ppl .av { width:26px; height:26px; font-size:11.5px; }
         .ppl .nm { font-size:12.5px; } .ppl .lc { font-size:11px; }
@@ -4408,6 +4469,13 @@ class FloorplanV4Sidebar extends HTMLElement {
       const rows = [];
       const al = h.states[this._cfg.alarm || "alarm_control_panel.54ef44cf58f9_alarm"];
       if (al) { const [t, c] = AL[al.state] || [al.state, "warn"]; rows.push([al.entity_id, "mdi:shield-home", "保全系統", t, c, "led"]); }
+      // V4.2.6：五樓保全（sensor.wu_lou_bao_quan_status）放在保全系統下面；圖示顏色同 3D 房門燈光，兩色狀態（警報中／嚴重故障）圖示閃爍
+      const f5 = h.states[this._cfg.security_5f || SEC_ENTITY];
+      if (f5) {
+        const code = f5.attributes.code || "";
+        const cls = code.startsWith("alarm") ? "bad" : code === "fault" || code === "critical" ? "warn" : "ok";
+        rows.push([f5.entity_id, f5.attributes.icon || "mdi:shield-home", "五樓保全", f5.state, cls, "", secPalette(f5)]);
+      }
       for (const [id, icon, name] of this._cfg.security || [["input_boolean.er_lou_men_suo_tong_bu_kai_guan", "mdi:lock", "二樓門鎖"],
         ["cover.garage", "mdi:garage-variant", "車庫鐵門"], ["input_boolean.5f_security_temp_disable", "mdi:shield-off", "五樓保全暫解"]]) {
         const st = h.states[id];
@@ -4426,9 +4494,9 @@ class FloorplanV4Sidebar extends HTMLElement {
       const cams = this._cfg.cameras || [["camera.g6_instant_high_resolution_channel", "1F"], ["camera.wu_lou_she_ying_ji_high", "5F"]];
       const hl = root.querySelector(".hrow .led");
       if (hl) { hl.style.background = ledCol; hl.style.setProperty("--c", ledCol); hl.classList.toggle("blink", blink); }
-      put(sec, rows.map(([id, ic, n, v, c, x]) => x === "cams"
+      put(sec, rows.map(([id, ic, n, v, c, x, pal]) => x === "cams"
         ? `<div class="cams">${cams.map(([cid, fl]) => `<button data-cam="${cid}"><ha-icon icon="mdi:cctv"></ha-icon>${fl}</button>`).join("")}</div>`
-        : `<div class="row2 ${c}" data-id="${id}"><ha-icon icon="${ic}"></ha-icon>
+        : `<div class="row2 ${c}${pal && pal[1] ? " flash" : ""}" data-id="${id}"${pal ? ` style="--c1:${pal[0]};--c2:${pal[1] || pal[0]}"` : ""}><ha-icon icon="${ic}"${pal ? ` style="color:${pal[0]}"` : ""}></ha-icon>
         <span class="n">${n}</span>${x === "led" ? `<span class="led ${blink ? "blink" : ""}" style="background:${ledCol};--c:${ledCol}"></span>` : ""}<span class="v">${v}</span></div>`).join(""));
       sec.onclick = (e) => {
         const cam = e.target.closest("[data-cam]");

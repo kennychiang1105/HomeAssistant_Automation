@@ -1,7 +1,10 @@
 # ─────────────────────────────────────────────────────────────
-# 08-5C頂樓樓梯感應燈AI (V4.1.8)
+# 08-5C頂樓樓梯感應燈AI (V4.1.9)
 # 相容版本：Helpers V3.22.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.1.9（2026-12-12）：修正頂樓樓梯燈白天一直停在深夜亮度（60%／3000K）。12-12 10:40 早上第一次上樓時，實體按鈕先開 4F 樓梯燈並把「用過深夜亮度」旗標清掉，
+#           接著感應開頂樓樓梯燈時旗標已關 → 沒調回平常亮度，燈況記憶又把 60%／3000K 記成平常值，之後每次感應開燈都偏暗。
+#           改為每盞燈各自判斷：燈泡目前記住的亮度／色溫就是深夜值（不論旗標）也調回平常；燈況記憶若剛好是深夜值則不用，改用面板「起床後」參數。
 # - V4.1.8（2026-11-12）：①新增攝影機人員偵測持續滿 3 秒（cam_stay_3s）與攝影機模型確認有人（cam_model_confirm，事件 topfloor_cam_person）觸發，
 #           確認畫面有人即直接忽略「剛進房 20 秒／45 秒」防呆進行開燈（解決 22:15 進房關燈後立刻走出站立於頂樓樓梯口不開燈問題）；
 #           ②剛進房 45 秒防呆新增「進房後左側 PIR／房門線／書房線又有新動靜」即放行 0 秒開燈。
@@ -35,7 +38,7 @@
 #         並在主流程加入 8 秒防呆，避免關燈後攝影機延遲訊號立刻重開。
 # ─────────────────────────────────────────────────────────────
 - id: ai_08_5c_topfloor_stairs_motion_light
-  alias: 08-5C頂樓樓梯感應燈AI (V4.1.8)
+  alias: 08-5C頂樓樓梯感應燈AI (V4.1.9)
   description: >
     頂樓樓梯感應燈開燈：攝影機看到人、走道 PIR、或 08-5J 判定上樓／下樓開始時，開 4F 樓梯燈與 5F 梯廳燈（坎燈白天傍晚才一起開）。
     深夜（頂樓熟睡手動鎖開啟）亮度 50%、2700K；其他時段不指定亮度，沿用燈泡原本設定。已亮的燈不動。
@@ -138,7 +141,12 @@
                       entity_id: input_boolean.topfloor_stairs_night_used
                 else:
                   # 上次是深夜亮度（燈泡會記住）→ 這次起床後改回正常亮度／色溫；否則沿用燈泡原本設定
-                  - if: "{{ was_night }}"
+                  # V4.1.9：除了旗標，也直接看這盞燈泡記住的亮度／色溫是不是深夜值（旗標可能被另一盞燈或實體按鈕先清掉）
+                  - if: >-
+                      {% set e = 'light.yeelink_color5_' ~ repeat.item.k ~ '_light' %}
+                      {% set lb = state_attr(e, 'light.brightness') | int(-1) %}
+                      {% set lk = state_attr(e, 'light.color_temperature') | int(-1) %}
+                      {{ was_night or ((lb - bri | int) | abs <= 3 and (lk - night_k | int) | abs <= 150) }}
                     then:
                       - action: light.turn_on
                         target:
@@ -148,12 +156,16 @@
                           brightness: >-
                             {% set raw = states('input_text.mood_mem_' ~ repeat.item.k) %}
                             {% set mem = (raw | from_json({})) if (raw is string and raw.startswith('{')) else {} %}
-                            {{ mem.get('b') | int(0) if mem.get('b') is not none and mem.get('k') is not none and mem.get('b') | int(0) > 0
+                            {% set mb = mem.get('b') | int(0) %}{% set mk = mem.get('k') | int(0) %}
+                            {% set mem_night = ((mb * 100 / 255) - bri | int) | abs <= 3 and (mk - night_k | int) | abs <= 150 %}
+                            {{ mb if mb > 0 and mk > 0 and not mem_night
                                else ((states('input_number.topfloor_stairs_day_bri_' ~ repeat.item.k) | int(80)) * 255 / 100) | round(0) | int }}
                           color_temp_kelvin: >-
                             {% set raw = states('input_text.mood_mem_' ~ repeat.item.k) %}
                             {% set mem = (raw | from_json({})) if (raw is string and raw.startswith('{')) else {} %}
-                            {{ mem.get('k') | int(0) if mem.get('b') is not none and mem.get('k') is not none and mem.get('b') | int(0) > 0 and mem.get('k') | int(0) > 0
+                            {% set mb = mem.get('b') | int(0) %}{% set mk = mem.get('k') | int(0) %}
+                            {% set mem_night = ((mb * 100 / 255) - bri | int) | abs <= 3 and (mk - night_k | int) | abs <= 150 %}
+                            {{ mk if mb > 0 and mk > 0 and not mem_night
                                else states('input_number.topfloor_stairs_day_k_' ~ repeat.item.k) | int(3800) }}
                         continue_on_error: true
                     else:

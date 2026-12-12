@@ -1,12 +1,262 @@
-# 五樓（頂樓）保全開關（2026-12-12）
-# 給 08-5A五樓保全系統AI 用：總開關、無人在家自動盯防、警報廣播。新增時預設打開（維持原本行為）。
+# 五樓（頂樓）保全開關與進房判斷（2026-12-12）
+# 給 08-5A五樓保全系統AI 用：總開關、Kenny 不在家自動警戒、警報廣播；以及「進房判斷與警報」腳本。
+# V4.2.4：Kenny 在家就全部豁免（不管是誰進房）；Kenny 不在家時（其他人在不在家都一樣），以頂樓攝影機模型判斷是否真的進房（房門線只當觸發），進房才警報。
 input_boolean:
   wu_lou_bao_quan_enable:
     name: 五樓保全｜總開關
     icon: mdi:shield-home
   wu_lou_bao_quan_auto_enable:
-    name: 五樓保全｜無人在家自動盯防
+    name: 五樓保全｜Kenny 不在家自動警戒
     icon: mdi:shield-account
   wu_lou_bao_quan_siren_enable:
-    name: 五樓保全｜手動防禦時警報廣播
+    name: 五樓保全｜嚴格警戒時警報廣播
     icon: mdi:bullhorn
+
+# 警報中等級：進房判斷腳本發出警報時設定（手動防禦＝緊急、自動盯防＝一般），警報流程結束／手動解除／總開關關閉／HA 重啟時回到「無」
+input_select:
+  wu_lou_bao_quan_alarm_level:
+    name: 五樓保全｜警報中等級
+    icon: mdi:alarm-light
+    options:
+      - 無
+      - 緊急
+      - 一般
+
+# 五樓保全目前狀況（一個實體看全部）：3D 畫面房門燈光與側欄「五樓保全」都看這個
+# 判斷邏輯、顯示名稱、顏色都在 custom_templates/wu_lou_bao_quan.jinja（改名改色只要 reload_custom_templates）
+# 優先順序：豁免（總開關關） > 警報中 > 嚴重故障 > 故障 > 嚴格警戒（手動） > 警戒中（Kenny 不在家，其他人在不在家都一樣） > 警戒解除
+template:
+  - sensor:
+      - name: 五樓保全
+        unique_id: wu_lou_bao_quan_status
+        default_entity_id: sensor.wu_lou_bao_quan_status
+        state: >-
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('text') | trim }}
+        icon: >-
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('icon') | trim }}
+        attributes:
+          code: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}{{ wlbq_code() | trim }}
+          # 燈光顏色（color2 有值＝兩色交替閃爍）：豁免綠、嚴格警戒紫紅、警戒中紅、警戒解除綠、緊急警報紫紅＋洋紅、一般警報紅＋藍、故障黃、嚴重故障黃＋白
+          color: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('color') | trim }}
+          color2: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_attr %}{{ wlbq_attr('color2') | trim }}
+          faults: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_critical, wlbq_faults %}
+            {{ [wlbq_critical() | trim, wlbq_faults() | trim] | select | join('、') }}
+          guard_mode: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_mode %}{{ wlbq_mode() | trim }}
+
+script:
+  wu_lou_bao_quan_room_entry:
+    alias: 五樓保全｜進房判斷與警報 (V4.2.4)
+    description: >-
+      由 08-5A 在「房門線跨線」或「頂樓攝影機模型判斷消失在房門（→ bedroom）」時呼叫（自動盯防只在 Kenny 不在家時呼叫）。
+      判斷規則：Kenny 在家就豁免（不管是誰）；手動防禦不豁免。
+      以模型判斷是否真的進房：房門線是雙向且去書房也會跨到（10/29 起 739 次房門線，模型判斷進房 199、往樓梯 218、往書房 181、無結果 141），
+      所以房門跨線後等最多 25 秒看模型：模型判斷進房 → 警報；模型判斷往樓梯／書房 → 不是進房，只記日誌；模型沒有結果／看不出 → 看書房感應開關左側 PIR，有動靜才警報（通知註明未確認），沒動靜只記日誌。
+      模型自己判斷進房（房門線漏抓）也會警報。等待期間 Kenny 剛好回到家則豁免。
+      mode single：警報流程進行中（含離開等待）不重複觸發。dry_run=true 只寫判斷結果到日誌，不發 LINE、不廣播。
+    mode: single
+    max_exceeded: silent
+    icon: mdi:shield-search
+    fields:
+      source:
+        description: 觸發來源（bedroom_line / cam_exit）
+        example: bedroom_line
+      detail:
+        description: 觸發細節（記錄用）
+        example: ""
+      dry_run:
+        description: 只判斷不警報（測試用）
+        example: false
+    variables:
+      script_version: "V4.2.4"
+      src: "{{ source | default('unknown', true) }}"
+      src_text: "{{ {'bedroom_line': '房門跨線', 'cam_exit': '攝影機模型判斷進房'}.get(src, src) }}"
+      t0: "{{ as_timestamp(now()) }}"
+      is_dry: "{{ dry_run | default(false) in [true, 'true', 'on', 1] }}"
+      manual_guard: "{{ is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') }}"
+      line_user_id: >-
+        {% set uid = states('sensor.line_bot_target_user_id') %}
+        {{ uid if uid not in ['unknown', 'unavailable', 'none', 'None', ''] else 'C26ff4e9d30159ba5264a1676f46f8f86' }}
+      line_user_valid: "{{ line_user_id not in ['unknown', 'unavailable', 'none', 'None', '', none] }}"
+      important_line_allowed: "{{ is_state('input_boolean.notify_line_important_enable', 'on') }}"
+      emergency_line_allowed: "{{ is_state('input_boolean.notify_line_emergency_enable', 'on') }}"
+    sequence:
+      # 等最多 25 秒：模型對這次有判斷結果（進房／樓梯／書房／看不出），或（自動盯防時）Kenny 剛好回到家，任一成立就往下
+      - wait_template: >-
+          {% set m = states.input_text.topfloor_cam_ai_exit_last %}
+          {% set model_done = src == 'cam_exit' or (m is not none and as_timestamp(m.last_changed, 0) >= t0 - 5 and '→' in m.state) %}
+          {% set kenny_home = is_state('binary_sensor.at_home_kenny', 'on') or states('sensor.at_home_kenny_location').startswith('頂樓') %}
+          {{ model_done or ((not manual_guard) and kenny_home) }}
+        timeout: "00:00:25"
+        continue_on_timeout: true
+      - variables:
+          kenny_home_now: >-
+            {{ is_state('binary_sensor.at_home_kenny', 'on') or states('sensor.at_home_kenny_location').startswith('頂樓') }}
+          # 書房感應開關左側 PIR：進房 89%、去書房 77%、下樓 20% 會感應 → 用來確認「往房間／書房走，不是下樓」（分不出房間和書房，所以只在模型沒結果時用）
+          left_pir: "{{ as_timestamp(states('input_datetime.topfloor_pir_left_last'), 0) >= t0 - 5 }}"
+          model_dest: >-
+            {% set m = states.input_text.topfloor_cam_ai_exit_last %}
+            {% if src == 'cam_exit' %}bedroom
+            {% elif m is not none and as_timestamp(m.last_changed, 0) >= t0 - 5 and '→ ' in m.state %}{{ m.state.split('→ ')[-1].split('）')[0] | trim }}
+            {% else %}none{% endif %}
+          model_text: >-
+            {% set d = model_dest | trim %}
+            {% if d == 'bedroom' %}頂樓攝影機模型判斷進房
+            {% elif d == 'stairs' %}模型判斷往樓梯（不是進房，可能是出房間）
+            {% elif d == 'study' %}模型判斷往書房（不是進房）
+            {% elif left_pir %}模型沒有判斷結果，書房感應開關左側有動靜（未確認是房間或書房）
+            {% else %}模型沒有判斷結果，書房感應開關左側也沒動靜（可能是出房間或誤觸）{% endif %}
+          is_entry: "{{ (model_dest | trim) == 'bedroom' or ((model_dest | trim) not in ['stairs', 'study'] and left_pir) }}"
+          is_alert: "{{ is_entry and (manual_guard or not kenny_home_now) }}"
+          reason: >-
+            {% if not is_entry %}沒有確認是進房
+            {% elif manual_guard %}手動防禦中（不豁免）
+            {% elif not kenny_home_now %}Kenny 不在家（手機 {{ states('sensor.at_home_kenny_location') }}）
+            {% else %}Kenny 在家，豁免{% endif %}
+      - action: logbook.log
+        data:
+          name: 五樓保全
+          message: >-
+            {{ '【測試】' if is_dry else '' }}{{ src_text }}：{{ '成立，發出警報' if is_alert else '不警報' }}（{{ reason | trim }}；{{ model_text | trim }}）
+        continue_on_error: true
+      - if:
+          - condition: template
+            value_template: "{{ is_dry or not is_alert }}"
+        then:
+          - stop: 測試模式、不是進房或 Kenny 在家，不發警報
+      # 狀態實體（sensor.wu_lou_bao_quan_status）顯示警報中：手動防禦＝緊急（紫紅＋洋紅閃）、自動盯防＝一般（紅＋藍閃）
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wu_lou_bao_quan_alarm_level
+        data:
+          option: "{{ '緊急' if manual_guard else '一般' }}"
+        continue_on_error: true
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ manual_guard and line_user_valid and emergency_line_allowed }}"
+            sequence:
+              - action: script.send_line_to_user
+                data:
+                  source: "08-5A 五樓保全系統AI (V4.2.4)"
+                  user_id: "{{ line_user_id }}"
+                  payload: >-
+                    {{ [
+                      {'type': 'text', 'text': '【五樓保全系統AI (V4.2.4)】緊急 Urgent ‼️'},
+                      {'type': 'text', 'text': '五樓保全警告：手動防禦中，有人進入 Kenny 房間（' ~ src_text ~ '）！'},
+                      {'type': 'text', 'text': '判斷：' ~ (reason | trim) ~ '；' ~ (model_text | trim) ~ '。系統已播放警報，請盡快確認五樓狀況。'}
+                    ] | to_json }}
+              - action: script.turn_on
+                target:
+                  entity_id: script.garage_video_line
+                data:
+                  variables:
+                    user_id: "{{ line_user_id }}"
+                    camera: camera.wu_lou_she_ying_ji_high
+          - conditions:
+              - condition: template
+                value_template: "{{ (not manual_guard) and line_user_valid and important_line_allowed }}"
+            sequence:
+              - action: script.send_line_to_user
+                data:
+                  source: "08-5A 五樓保全系統AI (V4.2.4)"
+                  user_id: "{{ line_user_id }}"
+                  payload: >-
+                    {{ [
+                      {'type': 'text', 'text': '【五樓保全系統AI (V4.2.4)】重要 Important ❗'},
+                      {'type': 'text', 'text': '五樓保全提示：有人進入 Kenny 房間（' ~ src_text ~ '）。'},
+                      {'type': 'text', 'text': '判斷：' ~ (reason | trim) ~ '；' ~ (model_text | trim) ~ '。附上五樓攝影機影片。'}
+                    ] | to_json }}
+              - action: script.turn_on
+                target:
+                  entity_id: script.garage_video_line
+                data:
+                  variables:
+                    user_id: "{{ line_user_id }}"
+                    camera: camera.wu_lou_she_ying_ji_high
+        default:
+          - action: script.notify_dispatch
+            data:
+              level: emergency
+              line: false
+              source: "08-5A 五樓保全系統AI (V4.2.4)"
+              version: "{{ script_version }}"
+              title: 五樓保全 LINE 未發送
+              message: "有人進入 Kenny 房間（{{ reason | trim }}），但 LINE user_id 無效或對應分級開關關閉。"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ manual_guard and not is_state('input_boolean.wu_lou_bao_quan_siren_enable', 'off') }}"
+            sequence:
+              - action: media_player.volume_set
+                target:
+                  entity_id:
+                    - media_player.ke_ting_homepod
+                    - media_player.ding_lou_homepod
+                data:
+                  volume_level: 0.65
+              - action: script.announce
+                data:
+                  level: emergency
+                  kind: security
+                  message: "五樓保全警告，房間防區已觸發，請立即離開。"
+      # 警報後：等人從樓梯離開（最多 10 分鐘），再等五樓攝影機 2 分鐘沒人 → 自動解除並回報
+      # 手動解除由 08-5A 處理（會直接停止本腳本並停止播放）
+      - wait_for_trigger:
+          - trigger: webhook
+            webhook_id: 5fstairsline
+            local_only: true
+        timeout: "00:10:00"
+        continue_on_timeout: true
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.wu_lou_she_ying_ji_person_detected
+            to: 'off'
+            for: "00:02:00"
+        timeout: "00:05:00"
+        continue_on_timeout: true
+      - if:
+          - condition: state
+            entity_id: binary_sensor.wu_lou_she_ying_ji_person_detected
+            state: 'off'
+            for: "00:02:00"
+        then:
+          - action: media_player.media_stop
+            target:
+              entity_id:
+                - media_player.guang_bo_qun_zu_all
+                - media_player.ke_ting_homepod
+                - media_player.ding_lou_homepod
+          - if:
+              - condition: template
+                value_template: "{{ line_user_valid and (manual_guard or important_line_allowed) }}"
+            then:
+              - action: script.send_line_to_user
+                data:
+                  source: "08-5A 五樓保全系統AI (V4.2.4)"
+                  user_id: "{{ line_user_id }}"
+                  payload: >-
+                    {{ [
+                      {'type': 'text', 'text': '【五樓保全系統AI (V4.2.4)】重要 Important ❗'},
+                      {'type': 'text', 'text': '五樓保全回報：疑似人員已離開，五樓持續 2 分鐘沒有人。'},
+                      {'type': 'text', 'text': '警報已自動解除，系統重新回復盯防。'}
+                    ] | to_json }}
+          - action: script.notify_dispatch
+            data:
+              level: emergency
+              line: false
+              source: "08-5A 五樓保全系統AI (V4.2.4)"
+              version: "{{ script_version }}"
+              title: 五樓保全自動解除
+              message: 五樓持續 2 分鐘沒有人，警報已自動停止並回復盯防。
+      # 警報流程結束（自動解除或等待逾時）：狀態實體回到盯防狀態
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wu_lou_bao_quan_alarm_level
+        data:
+          option: 無
+        continue_on_error: true

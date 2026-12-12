@@ -1,0 +1,51 @@
+{# 五樓保全狀態（sensor.wu_lou_bao_quan_status 用；2026-12-12 V4.2.4）
+   wlbq_critical()：嚴重故障清單（偵測不到人／保全流程不會跑）
+   wlbq_faults()：一般故障清單（判斷或通知能力下降）
+   wlbq_code()：disabled／alarm_emergency／alarm_important／critical／fault／manual／auto／idle #}
+{% macro wlbq_critical() -%}
+{%- set ns = namespace(f=[]) -%}
+{%- if not is_state('automation.ai_08_5a_5f_security_webhook_guard', 'on') -%}{%- set ns.f = ns.f + ['08-5A 保全自動化未啟用'] -%}{%- endif -%}
+{%- if states('script.wu_lou_bao_quan_room_entry') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['進房判斷腳本不可用'] -%}{%- endif -%}
+{%- if states('camera.wu_lou_she_ying_ji_high') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['五樓攝影機離線'] -%}{%- endif -%}
+{{- ns.f | join('、') -}}
+{%- endmacro %}
+{% macro wlbq_faults() -%}
+{%- set ns = namespace(f=[]) -%}
+{%- if states('binary_sensor.wu_lou_she_ying_ji_person_detected') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['攝影機人員偵測不可用'] -%}{%- endif -%}
+{%- if is_state('input_boolean.topfloor_cam_ai_enable', 'off') or is_state('input_boolean.topfloor_cam_ai_exit_enable', 'off') -%}{%- set ns.f = ns.f + ['攝影機模型判斷已關閉'] -%}{%- endif -%}
+{%- if states('binary_sensor.shu_fang_gan_ying_kai_guan_motion_left') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['書房感應開關左側離線'] -%}{%- endif -%}
+{%- if states('binary_sensor.at_home_kenny') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['無法判斷 Kenny 是否在家'] -%}{%- endif -%}
+{%- if is_state('input_boolean.notify_line_important_enable', 'off') -%}{%- set ns.f = ns.f + ['LINE 重要通知已關閉'] -%}{%- endif -%}
+{{- ns.f | join('、') -}}
+{%- endmacro %}
+{# 顯示名稱、燈光顏色（color2 有值＝兩色交替閃爍）、圖示：改這裡只要 homeassistant.reload_custom_templates，不用重啟
+   2026-12-12 改名：停用→豁免（綠）、手動防禦→嚴格警戒、無人在家自動盯防→警戒中（只看 Kenny 在不在家）、不盯防→警戒解除 #}
+{% set WLBQ = {
+  'disabled':        {'text': '豁免',       'color': '#2ecc40', 'color2': '',        'icon': 'mdi:shield-off-outline'},
+  'alarm_emergency': {'text': '緊急警報中', 'color': '#c71585', 'color2': '#ff00ff', 'icon': 'mdi:shield-alert'},
+  'alarm_important': {'text': '警報中',     'color': '#ff1a1a', 'color2': '#1e6bff', 'icon': 'mdi:shield-alert'},
+  'critical':        {'text': '嚴重故障',   'color': '#ffcc00', 'color2': '#ffffff', 'icon': 'mdi:shield-remove'},
+  'fault':           {'text': '故障',       'color': '#ffcc00', 'color2': '',        'icon': 'mdi:shield-alert-outline'},
+  'manual':          {'text': '嚴格警戒',   'color': '#c71585', 'color2': '',        'icon': 'mdi:shield-lock'},
+  'auto':            {'text': '警戒中',     'color': '#ff1a1a', 'color2': '',        'icon': 'mdi:shield-account'},
+  'idle':            {'text': '警戒解除',   'color': '#2ecc40', 'color2': '',        'icon': 'mdi:shield-home-outline'},
+} %}
+{% macro wlbq_attr(key, code=none) -%}{{ WLBQ[(code or wlbq_code()) | trim][key] }}{%- endmacro %}
+{% macro wlbq_mode() -%}
+{%- if is_state('input_boolean.wu_lou_bao_quan_enable', 'off') -%}{{ WLBQ.disabled.text }}
+{%- elif is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') -%}{{ WLBQ.manual.text }}
+{%- elif not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') and is_state('binary_sensor.at_home_kenny', 'off') -%}{{ WLBQ.auto.text }}
+{%- else -%}{{ WLBQ.idle.text }}{%- endif -%}
+{%- endmacro %}
+{% macro wlbq_code() -%}
+{%- set lv = states('input_select.wu_lou_bao_quan_alarm_level') -%}
+{%- if is_state('input_boolean.wu_lou_bao_quan_enable', 'off') -%}disabled
+{%- elif lv == '緊急' -%}alarm_emergency
+{%- elif lv == '一般' -%}alarm_important
+{%- elif wlbq_critical() | length > 0 -%}critical
+{%- elif wlbq_faults() | length > 0 -%}fault
+{%- elif is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') -%}manual
+{%- elif not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') and is_state('binary_sensor.at_home_kenny', 'off') -%}auto
+{%- else -%}idle
+{%- endif -%}
+{%- endmacro %}
