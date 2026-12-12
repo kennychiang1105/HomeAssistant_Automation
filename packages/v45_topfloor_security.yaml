@@ -1,6 +1,6 @@
 # 五樓（頂樓）保全開關與進房判斷（2026-12-12）
 # 給 08-5A五樓保全系統AI 用：總開關、無人在家自動盯防、警報廣播；以及「進房判斷與警報」腳本。
-# V4.2.4：Kenny 在家就全部豁免（不管是誰進房）；Kenny 不在家時，房門跨線或頂樓攝影機模型判斷進房都會警報，並附上模型判斷結果。
+# V4.2.4：Kenny 在家就全部豁免（不管是誰進房）；Kenny 不在家時，以頂樓攝影機模型判斷是否真的進房（房門線只當觸發），進房才警報。
 input_boolean:
   wu_lou_bao_quan_enable:
     name: 五樓保全｜總開關
@@ -18,8 +18,9 @@ script:
     description: >-
       由 08-5A 在「房門線跨線」或「頂樓攝影機模型判斷消失在房門（→ bedroom）」時呼叫（自動盯防只在 Kenny 不在家時呼叫）。
       判斷規則：Kenny 在家就豁免（不管是誰）；手動防禦不豁免。
-      1) 自動盯防：等最多 15 秒，Kenny 剛好回到家（手機回家或連上頂樓）就豁免；否則警報。
-      2) 搭配模型：房門跨線後等最多 15 秒看頂樓攝影機模型是否也判斷進房，結果寫進通知（模型確認／只有房門線）。
+      以模型判斷是否真的進房：房門線是雙向且去書房也會跨到（10/29 起 739 次房門線，模型判斷進房 199、往樓梯 218、往書房 181、無結果 141），
+      所以房門跨線後等最多 25 秒看模型：模型判斷進房 → 警報；模型判斷往樓梯／書房 → 不是進房，只記日誌；模型沒有結果／看不出 → 仍警報（避免漏報，通知註明未確認）。
+      模型自己判斷進房（房門線漏抓）也會警報。等待期間 Kenny 剛好回到家則豁免。
       mode single：警報流程進行中（含離開等待）不重複觸發。dry_run=true 只寫判斷結果到日誌，不發 LINE、不廣播。
     mode: single
     max_exceeded: silent
@@ -48,39 +49,46 @@ script:
       important_line_allowed: "{{ is_state('input_boolean.notify_line_important_enable', 'on') }}"
       emergency_line_allowed: "{{ is_state('input_boolean.notify_line_emergency_enable', 'on') }}"
     sequence:
-      # 等最多 15 秒：模型也判斷進房、或（自動盯防時）Kenny 剛好回到家，任一成立就往下
+      # 等最多 25 秒：模型對這次有判斷結果（進房／樓梯／書房／看不出），或（自動盯防時）Kenny 剛好回到家，任一成立就往下
       - wait_template: >-
           {% set m = states.input_text.topfloor_cam_ai_exit_last %}
-          {% set model_bedroom = m is not none and '→ bedroom' in m.state and as_timestamp(m.last_changed, 0) >= t0 - 30 %}
+          {% set model_done = src == 'cam_exit' or (m is not none and as_timestamp(m.last_changed, 0) >= t0 - 5 and '→' in m.state) %}
           {% set kenny_home = is_state('binary_sensor.at_home_kenny', 'on') or states('sensor.at_home_kenny_location').startswith('頂樓') %}
-          {{ (model_bedroom and (manual_guard or not kenny_home)) or ((not manual_guard) and kenny_home) }}
-        timeout: "00:00:15"
+          {{ model_done or ((not manual_guard) and kenny_home) }}
+        timeout: "00:00:25"
         continue_on_timeout: true
       - variables:
           kenny_home_now: >-
             {{ is_state('binary_sensor.at_home_kenny', 'on') or states('sensor.at_home_kenny_location').startswith('頂樓') }}
-          model_text: >-
+          model_dest: >-
             {% set m = states.input_text.topfloor_cam_ai_exit_last %}
-            {% set recent = m is not none and as_timestamp(m.last_changed, 0) >= t0 - 30 %}
-            {% if recent and '→ bedroom' in m.state %}頂樓攝影機模型也判斷進房
-            {% elif recent and '→ ' in m.state %}頂樓攝影機模型判斷往{{ m.state.split('→ ')[-1].split('）')[0] | replace('stairs', '樓梯') | replace('study', '書房') }}（可能是出房間）
-            {% else %}只有房門跨線，模型沒有判斷結果{% endif %}
-          is_alert: "{{ manual_guard or not kenny_home_now }}"
+            {% if src == 'cam_exit' %}bedroom
+            {% elif m is not none and as_timestamp(m.last_changed, 0) >= t0 - 5 and '→ ' in m.state %}{{ m.state.split('→ ')[-1].split('）')[0] | trim }}
+            {% else %}none{% endif %}
+          model_text: >-
+            {% set d = model_dest | trim %}
+            {% if d == 'bedroom' %}頂樓攝影機模型判斷進房
+            {% elif d == 'stairs' %}模型判斷往樓梯（不是進房，可能是出房間）
+            {% elif d == 'study' %}模型判斷往書房（不是進房）
+            {% else %}只有房門跨線，模型沒有判斷結果（未確認）{% endif %}
+          is_entry: "{{ (model_dest | trim) not in ['stairs', 'study'] }}"
+          is_alert: "{{ is_entry and (manual_guard or not kenny_home_now) }}"
           reason: >-
-            {% if manual_guard %}手動防禦中（不豁免）
+            {% if not is_entry %}模型判斷不是進房
+            {% elif manual_guard %}手動防禦中（不豁免）
             {% elif not kenny_home_now %}Kenny 不在家（手機 {{ states('sensor.at_home_kenny_location') }}）
             {% else %}Kenny 在家，豁免{% endif %}
       - action: logbook.log
         data:
           name: 五樓保全
           message: >-
-            {{ '【測試】' if is_dry else '' }}{{ src_text }}：{{ '成立，發出警報' if is_alert else '豁免' }}（{{ reason | trim }}；{{ model_text | trim }}）
+            {{ '【測試】' if is_dry else '' }}{{ src_text }}：{{ '成立，發出警報' if is_alert else '不警報' }}（{{ reason | trim }}；{{ model_text | trim }}）
         continue_on_error: true
       - if:
           - condition: template
             value_template: "{{ is_dry or not is_alert }}"
         then:
-          - stop: 測試模式或 Kenny 在家，不發警報
+          - stop: 測試模式、不是進房或 Kenny 在家，不發警報
       - choose:
           - conditions:
               - condition: template
