@@ -1,0 +1,32 @@
+{# 五樓保全狀態（sensor.wu_lou_bao_quan_status 用；2026-12-12 V4.2.4）
+   wlbq_critical()：嚴重故障清單（偵測不到人／保全流程不會跑）
+   wlbq_faults()：一般故障清單（判斷或通知能力下降）
+   wlbq_code()：disabled／alarm_emergency／alarm_important／critical／fault／manual／auto／idle #}
+{% macro wlbq_critical() -%}
+{%- set ns = namespace(f=[]) -%}
+{%- if not is_state('automation.ai_08_5a_5f_security_webhook_guard', 'on') -%}{%- set ns.f = ns.f + ['08-5A 保全自動化未啟用'] -%}{%- endif -%}
+{%- if states('script.wu_lou_bao_quan_room_entry') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['進房判斷腳本不可用'] -%}{%- endif -%}
+{%- if states('camera.wu_lou_she_ying_ji_high') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['五樓攝影機離線'] -%}{%- endif -%}
+{{- ns.f | join('、') -}}
+{%- endmacro %}
+{% macro wlbq_faults() -%}
+{%- set ns = namespace(f=[]) -%}
+{%- if states('binary_sensor.wu_lou_she_ying_ji_person_detected') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['攝影機人員偵測不可用'] -%}{%- endif -%}
+{%- if is_state('input_boolean.topfloor_cam_ai_enable', 'off') or is_state('input_boolean.topfloor_cam_ai_exit_enable', 'off') -%}{%- set ns.f = ns.f + ['攝影機模型判斷已關閉'] -%}{%- endif -%}
+{%- if states('binary_sensor.shu_fang_gan_ying_kai_guan_motion_left') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['書房感應開關左側離線'] -%}{%- endif -%}
+{%- if states('binary_sensor.at_home_kenny') in ['unavailable', 'unknown'] -%}{%- set ns.f = ns.f + ['無法判斷 Kenny 是否在家'] -%}{%- endif -%}
+{%- if is_state('input_boolean.notify_line_important_enable', 'off') -%}{%- set ns.f = ns.f + ['LINE 重要通知已關閉'] -%}{%- endif -%}
+{{- ns.f | join('、') -}}
+{%- endmacro %}
+{% macro wlbq_code() -%}
+{%- set lv = states('input_select.wu_lou_bao_quan_alarm_level') -%}
+{%- if is_state('input_boolean.wu_lou_bao_quan_enable', 'off') -%}disabled
+{%- elif lv == '緊急' -%}alarm_emergency
+{%- elif lv == '一般' -%}alarm_important
+{%- elif wlbq_critical() | length > 0 -%}critical
+{%- elif wlbq_faults() | length > 0 -%}fault
+{%- elif is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') -%}manual
+{%- elif not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') and is_state('binary_sensor.at_home_kenny', 'off') -%}auto
+{%- else -%}idle
+{%- endif -%}
+{%- endmacro %}

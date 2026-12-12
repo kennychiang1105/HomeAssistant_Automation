@@ -12,6 +12,52 @@ input_boolean:
     name: 五樓保全｜手動防禦時警報廣播
     icon: mdi:bullhorn
 
+# 警報中等級：進房判斷腳本發出警報時設定（手動防禦＝緊急、自動盯防＝一般），警報流程結束／手動解除／總開關關閉／HA 重啟時回到「無」
+input_select:
+  wu_lou_bao_quan_alarm_level:
+    name: 五樓保全｜警報中等級
+    icon: mdi:alarm-light
+    options:
+      - 無
+      - 緊急
+      - 一般
+
+# 五樓保全目前狀況（一個實體看全部）：3D 畫面房門燈光與側欄「五樓保全」都看這個
+# 判斷邏輯在 custom_templates/wu_lou_bao_quan.jinja；優先順序：停用 > 警報中 > 嚴重故障 > 故障 > 手動防禦 > 無人在家自動盯防 > 不盯防
+template:
+  - sensor:
+      - name: 五樓保全
+        unique_id: wu_lou_bao_quan_status
+        default_entity_id: sensor.wu_lou_bao_quan_status
+        state: >-
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
+          {{ {'disabled': '停用', 'alarm_emergency': '緊急警報中', 'alarm_important': '警報中', 'critical': '嚴重故障', 'fault': '故障',
+              'manual': '手動防禦', 'auto': '無人在家自動盯防', 'idle': '不盯防'}[wlbq_code() | trim] }}
+        icon: >-
+          {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
+          {{ {'disabled': 'mdi:shield-off-outline', 'alarm_emergency': 'mdi:shield-alert', 'alarm_important': 'mdi:shield-alert',
+              'critical': 'mdi:shield-remove', 'fault': 'mdi:shield-alert-outline', 'manual': 'mdi:shield-lock',
+              'auto': 'mdi:shield-account', 'idle': 'mdi:shield-home-outline'}[wlbq_code() | trim] }}
+        attributes:
+          code: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}{{ wlbq_code() | trim }}
+          # 燈光顏色（color2 有值＝兩色交替閃爍）：停用灰、手動防禦紫紅、自動盯防紅、不盯防綠、緊急警報紫紅＋洋紅、一般警報紅＋藍、故障黃、嚴重故障黃＋白
+          color: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
+            {{ {'disabled': '#8e8e93', 'alarm_emergency': '#c71585', 'alarm_important': '#ff1a1a', 'critical': '#ffcc00', 'fault': '#ffcc00',
+                'manual': '#c71585', 'auto': '#ff1a1a', 'idle': '#2ecc40'}[wlbq_code() | trim] }}
+          color2: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_code %}
+            {{ {'alarm_emergency': '#ff00ff', 'alarm_important': '#1e6bff', 'critical': '#ffffff'}.get(wlbq_code() | trim, '') }}
+          faults: >-
+            {% from 'wu_lou_bao_quan.jinja' import wlbq_critical, wlbq_faults %}
+            {{ [wlbq_critical() | trim, wlbq_faults() | trim] | select | join('、') }}
+          guard_mode: >-
+            {% if is_state('input_boolean.wu_lou_bao_quan_enable', 'off') %}停用
+            {% elif is_state('input_boolean.wu_lou_bao_quan_xi_tong_kai_guan', 'on') %}手動防禦
+            {% elif not is_state('input_boolean.wu_lou_bao_quan_auto_enable', 'off') and is_state('binary_sensor.at_home_kenny', 'off') %}無人在家自動盯防
+            {% else %}不盯防{% endif %}
+
 script:
   wu_lou_bao_quan_room_entry:
     alias: 五樓保全｜進房判斷與警報 (V4.2.4)
@@ -92,6 +138,13 @@ script:
             value_template: "{{ is_dry or not is_alert }}"
         then:
           - stop: 測試模式、不是進房或 Kenny 在家，不發警報
+      # 狀態實體（sensor.wu_lou_bao_quan_status）顯示警報中：手動防禦＝緊急（紫紅＋洋紅閃）、自動盯防＝一般（紅＋藍閃）
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wu_lou_bao_quan_alarm_level
+        data:
+          option: "{{ '緊急' if manual_guard else '一般' }}"
+        continue_on_error: true
       - choose:
           - conditions:
               - condition: template
@@ -210,3 +263,10 @@ script:
               version: "{{ script_version }}"
               title: 五樓保全自動解除
               message: 五樓持續 2 分鐘沒有人，警報已自動停止並回復盯防。
+      # 警報流程結束（自動解除或等待逾時）：狀態實體回到盯防狀態
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.wu_lou_bao_quan_alarm_level
+        data:
+          option: 無
+        continue_on_error: true

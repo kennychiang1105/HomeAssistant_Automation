@@ -7,6 +7,7 @@
 #           改為：房門跨線、或頂樓攝影機模型判斷消失在房門（→ bedroom）都算進房，交給 script.wu_lou_bao_quan_room_entry；
 #           Kenny 在家就豁免（不管是誰）；Kenny 不在家 → 警報（15 秒內 Kenny 剛好回家則豁免），通知附上模型判斷結果（模型確認／只有房門線）。
 #           手動防禦不豁免。警報與後續等待移到腳本（mode single），本自動化只負責記錄跨線時間、手動解除、總開關。
+#           新增狀態實體 sensor.wu_lou_bao_quan_status（3D 畫面房門燈光、側欄「五樓保全」）；手動解除／總開關關閉／HA 重啟時把警報中等級歸「無」。
 # - V4.2.3（2026-12-12）：新增開關（packages/v45_topfloor_security.yaml）：
 #           input_boolean.wu_lou_bao_quan_enable（總開關，關閉＝整個 08-5A 不運作（含手動開啟、手動解除）；關閉當下會中止正在進行的警報流程；
 #           跨線時間由 08-5J／08-5F 照常記錄，樓梯燈與動線推理不受影響）、
@@ -84,6 +85,12 @@
           target:
             entity_id: script.wu_lou_bao_quan_room_entry
           continue_on_error: true
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.wu_lou_bao_quan_alarm_level
+          data:
+            option: 無
+          continue_on_error: true
         - action: logbook.log
           data:
             name: 五樓保全
@@ -95,6 +102,13 @@
           value_template: "{{ trigger_kind == 'ha_start' }}"
       then:
         - delay: "00:00:30"
+        # 重啟時警報流程已中斷：狀態實體的「警報中」回到「無」
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.wu_lou_bao_quan_alarm_level
+          data:
+            option: 無
+          continue_on_error: true
         - if:
             - condition: state
               entity_id: input_boolean.wu_lou_bao_quan_jie_chu_kai_guan
@@ -117,6 +131,12 @@
             - action: script.turn_off
               target:
                 entity_id: script.wu_lou_bao_quan_room_entry
+              continue_on_error: true
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.wu_lou_bao_quan_alarm_level
+              data:
+                option: 無
               continue_on_error: true
             - action: media_player.media_stop
               target:
