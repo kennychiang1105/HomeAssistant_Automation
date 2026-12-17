@@ -1,4 +1,10 @@
-/* Floorplan V4.2.6 (UI4.5) - real 3D view
+/* Floorplan V4.2.8 (UI4.5.9) - real 3D view
+ * UI4.5.9（2026-12-17）：UI 版本與 AI 版本統一為 4.5.9（3D 左下角、警報視窗、smart-home.yaml、Kiosk）。
+ * V4.2.8（2026-12-17，AI 4.5）：側欄「保全狀態」圖示顏色統一：綠＝正常（警戒中、上鎖、關閉）、藍＝打開／解除（未上鎖、鐵門開啟、
+ *   保全解除、五樓警戒解除／豁免）、紅＝異常（警報、倒數、故障、離線；五樓保全警報中／嚴重故障時紅色閃爍）。3D 房門燈光顏色不變。
+ * V4.2.7（2026-12-17，AI 4.5）：修正「Error creating WebGL context」。卡片移除後沒釋放 WebGL，HA 重新排版／儀表板重新載入／直橫切換
+ *   累積到瀏覽器上限（iPad／iPhone Safari 很少）。現在離開畫面 20 秒就 dispose＋forceContextLoss，回到畫面再重建；
+ *   同一張卡片重新設定先釋放舊的；建立失敗時先釋放已不在畫面上的舊卡片再重試一次，仍失敗才提示重新整理。
  * V4.2.6（2026-12-12，AI 4.5）：①5F 房間門口（平面圖折門 x 606.5、y 312～387）加一條保全燈光（地面燈條＋向上淡出的光幕＋地面光暈），
  *   顏色照 sensor.wu_lou_bao_quan_status（五樓保全）的 color／color2：豁免綠、嚴格警戒紫紅、警戒中紅、警戒解除綠、
  *   緊急警報紫紅＋洋紅閃、一般警報紅＋藍閃、故障黃、嚴重故障黃＋白閃（color2 有值就兩色交替）。位置可用樓層設定 security_beams 覆寫。
@@ -273,6 +279,9 @@ const typeText = (s, d) => {
   }
 };
 
+// V4.2.7：所有建立過 WebGL 的 3D 卡片。瀏覽器同時能開的 WebGL 數量有限（iPad／iPhone Safari 約 8～16 個），
+// HA 重新排版、儀表板重新載入、直橫切換都會產生新卡片，舊卡片不釋放就會累積到「Error creating WebGL context」。
+const LIVE_3D = new Set();
 class FloorplanV43D extends HTMLElement {
   constructor() {
     super();
@@ -286,6 +295,8 @@ class FloorplanV43D extends HTMLElement {
   }
   setConfig(cfg) {
     if (!cfg.floors) throw new Error("floors is required");
+    this._cfgRaw = cfg;
+    if (this._renderer) this._release();             // V4.2.7：同一張卡片重新設定時，先釋放舊的 WebGL（不然每次都多佔一個）
     this._cfg = JSON.parse(JSON.stringify(cfg));     // own copy: positions can be edited
     this._floor = getFloor(cfg);
     try {
@@ -449,7 +460,7 @@ class FloorplanV43D extends HTMLElement {
           <div class="chips">${CATS.map(([k, n]) => `<button data-c="${k}" title="${n}"><ha-icon icon="${CAT_ICONS[k]}"></ha-icon><span class="t">${n}</span></button>`).join("")}</div></div>
         <div class="hint"></div><div class="zones"></div><div class="scn"></div>
         <div class="airbk" hidden></div><div class="airinfo" hidden></div>
-        <div class="ver">UI4.5</div>
+        <div class="ver">UI4.5.9</div>
         <div class="msg" style="display:none"></div></div>`;
     this._onTabs();
     this._onTools();
@@ -486,12 +497,32 @@ class FloorplanV43D extends HTMLElement {
     // 斷線後馬上重新接上（HA 重新排版／條件卡片切換）時，上一輪的「停止」旗標還在，渲染迴圈會在下一幀自己結束，
     // 之後切樓層圖釘就不會再被定位（全部擠在左上角、3D 畫面停住）。所以重接時一定先取消停止並重新量測。
     this._stop = false;
+    clearTimeout(this._relT);
+    if (this._released && this._cfgRaw) { this._released = false; this.setConfig(this._cfgRaw); return; }   // V4.2.7：已釋放的卡片回到畫面就重建
     if (this._ready) { this._loop(); this._resize(); this._barDirty = true; this._dirty = true; }
   }
   disconnectedCallback() {
     window.removeEventListener(EVT, this._evt);
     this._ro?.disconnect();
     this._stop = true;
+    // V4.2.7：離開畫面 20 秒還沒回來（切到別的分頁、儀表板重新載入換了新卡片）就釋放 WebGL；短暫重新排版不受影響
+    clearTimeout(this._relT);
+    this._relT = setTimeout(() => { if (!this.isConnected) this._release(); }, 20000);
+  }
+  // V4.2.7：釋放 WebGL（dispose＋forceContextLoss），讓瀏覽器把名額還回來；之後 connectedCallback 會整張重建
+  _release() {
+    const r = this._renderer;
+    this._stop = true;
+    this._ready = false;
+    this._renderer = null;
+    this._groups = {};
+    this._spots = [];
+    LIVE_3D.delete(this);
+    if (r) {
+      try { r.dispose(); } catch (_) {}
+      try { r.forceContextLoss(); } catch (_) {}
+      this._released = true;
+    }
   }
   _onTabs() {
     this.shadowRoot.querySelector(".tabs")?.addEventListener("click", (e) => {
@@ -621,7 +652,20 @@ class FloorplanV43D extends HTMLElement {
     this._SVG = SVGLoader;
     const root = this.shadowRoot;
     const canvas = root.querySelector("canvas");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    const mk = () => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    let renderer;
+    try { renderer = mk(); } catch (e) {
+      // V4.2.7：WebGL 名額用完：先釋放已經不在畫面上的舊卡片，再重試一次
+      let freed = 0;
+      for (const o of [...LIVE_3D]) if (o !== this && !o.isConnected) { o._release(); freed++; }
+      console.warn("floorplan-v4-3d: WebGL context failed, released", freed, "detached cards, retrying");
+      await new Promise((res) => setTimeout(res, 400));
+      try { renderer = mk(); } catch (e2) {
+        throw new Error("瀏覽器無法再建立 3D 畫面（WebGL 名額用完或顯示卡暫時無法使用），請重新整理頁面。" + (e2?.message ? "（" + e2.message + "）" : ""));
+      }
+    }
+    LIVE_3D.add(this);
+    canvas.addEventListener("webglcontextlost", (ev) => ev.preventDefault(), { once: true });
     this._dpr = Math.min(window.devicePixelRatio || 1, 1.5);      // V4.2.1：全棟與單層共用（見 _applyFloor）
     renderer.setPixelRatio(this._dpr);
     renderer.localClippingEnabled = true;
@@ -4391,6 +4435,7 @@ class FloorplanV4Sidebar extends HTMLElement {
         .row2 .v { font:600 11.5px sans-serif; color:var(--secondary-text-color); }
         .row2.ok ha-icon { color:#43a047; } .row2.warn ha-icon { color:#FFB900; } .row2.bad { background:rgba(229,57,53,.25); }
         .row2.bad ha-icon { color:#e53935; }
+        .row2.open ha-icon { color:#1e88e5; }
         .row2.flash ha-icon { animation:secflash .7s steps(1, end) infinite; }
         @keyframes secflash { 0% { color:var(--c1); } 50% { color:var(--c2); } }
         .ppl { display:grid; grid-template-columns:1fr 1fr; gap:2px 6px; align-content:start; }
@@ -4467,17 +4512,21 @@ class FloorplanV4Sidebar extends HTMLElement {
     }
     const sec = root.querySelector(".sec");
     if (sec) {
-      const AL = { disarmed: ["已解除", "warn"], armed_home: ["在家警戒", "ok"], armed_away: ["離家警戒", "ok"], armed_night: ["夜間警戒", "ok"],
-        armed_vacation: ["度假警戒", "ok"], arming: ["啟動中", "warn"], pending: ["倒數中", "warn"], triggered: ["警報中！", "bad"] };
+      // V4.2.8 圖示顏色統一：綠＝正常（警戒中、上鎖、關閉）、藍＝打開／解除、紅＝異常（警報、故障、離線）
+      const AL = { disarmed: ["已解除", "open"], armed_home: ["在家警戒", "ok"], armed_away: ["離家警戒", "ok"], armed_night: ["夜間警戒", "ok"],
+        armed_vacation: ["度假警戒", "ok"], arming: ["啟動中", "open"], pending: ["倒數中", "bad"], triggered: ["警報中！", "bad"] };
+      const BAD_ST = ["unavailable", "unknown"];
       const rows = [];
       const al = h.states[this._cfg.alarm || "alarm_control_panel.54ef44cf58f9_alarm"];
-      if (al) { const [t, c] = AL[al.state] || [al.state, "warn"]; rows.push([al.entity_id, "mdi:shield-home", "保全系統", t, c, "led"]); }
-      // V4.2.6：五樓保全（sensor.wu_lou_bao_quan_status）放在保全系統下面；圖示顏色同 3D 房門燈光，兩色狀態（警報中／嚴重故障）圖示閃爍
+      if (al) { const [t, c] = AL[al.state] || [al.state, "bad"]; rows.push([al.entity_id, "mdi:shield-home", "保全系統", t, c, "led"]); }
+      // V4.2.6：五樓保全（sensor.wu_lou_bao_quan_status）放在保全系統下面；警報中／嚴重故障時圖示紅色閃爍
       const f5 = h.states[this._cfg.security_5f || SEC_ENTITY];
       if (f5) {
         const code = f5.attributes.code || "";
-        const cls = code.startsWith("alarm") ? "bad" : code === "fault" || code === "critical" ? "warn" : "ok";
-        rows.push([f5.entity_id, f5.attributes.icon || "mdi:shield-home", "五樓保全", f5.state, cls, "", secPalette(f5)]);
+        const abnormal = code.startsWith("alarm") || code === "fault" || code === "critical" || BAD_ST.includes(f5.state);
+        const cls = abnormal ? "bad" : code === "manual" || code === "auto" ? "ok" : "open";
+        const flash = code.startsWith("alarm") || code === "critical" ? ["#e53935", "#ff8a80"] : null;
+        rows.push([f5.entity_id, f5.attributes.icon || "mdi:shield-home", "五樓保全", f5.state, cls, "", flash]);
       }
       for (const [id, icon, name] of this._cfg.security || [["input_boolean.er_lou_men_suo_tong_bu_kai_guan", "mdi:lock", "二樓門鎖"],
         ["cover.garage", "mdi:garage-variant", "車庫鐵門"], ["input_boolean.5f_security_temp_disable", "mdi:shield-off", "五樓保全暫解"]]) {
@@ -4486,7 +4535,9 @@ class FloorplanV4Sidebar extends HTMLElement {
         const isDoor = id === "input_boolean.er_lou_men_suo_tong_bu_kai_guan";
         const txt = isDoor ? (st.state === "on" ? "已開鎖" : "已上鎖")
           : { locked: "已上鎖", unlocked: "未上鎖", open: "開啟", closed: "關閉", opening: "開啟中", closing: "關閉中", on: "啟用", off: "未啟用" }[st.state] || st.state;
-        const cls = isDoor ? (st.state === "on" ? "bad" : "ok") : ["unlocked", "open", "opening"].includes(st.state) ? "bad" : st.state === "on" ? "warn" : "ok";
+        const cls = BAD_ST.includes(st.state) || st.state === "jammed" ? "bad"
+          : isDoor ? (st.state === "on" ? "open" : "ok")
+          : ["unlocked", "open", "opening", "closing", "unlocking", "locking", "on"].includes(st.state) ? "open" : "ok";
         rows.push([id, isDoor ? (st.state === "on" ? "mdi:lock-open-variant" : "mdi:lock") : st.state === "unlocked" ? "mdi:lock-open-variant" : icon, name, txt, cls]);
         if (id === "cover.garage") rows.push(["", "", "", "", "", "cams"]);               // camera buttons right under the garage door
       }
