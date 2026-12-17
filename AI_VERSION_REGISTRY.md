@@ -313,6 +313,12 @@
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
 
+## 本次調整（V4.5.9 - 2026-12-17：3D 畫面 WebGL 釋放修正、保全狀態圖示顏色統一、UI4.5.9）
+
+- 3D 畫面 `floorplan-v4-3d.js` 升級至 V4.2.7：修正「Error creating WebGL context」。卡片移除後沒有釋放 WebGL，HA 重新排版、儀表板重新載入、直橫切換累積到瀏覽器上限（iPad／iPhone Safari 很少）。現在離開畫面 20 秒就 dispose＋forceContextLoss，回到畫面再重建；同一張卡片重新設定先釋放舊的；建立失敗時先釋放已不在畫面上的舊卡片再重試一次，仍失敗才提示重新整理。
+- 3D 畫面升級至 V4.2.8：側欄「保全狀態」圖示顏色統一：綠＝正常（警戒中、上鎖、關閉）、藍＝打開／解除（保全解除、五樓警戒解除／豁免、二樓門鎖開鎖、車庫鐵門開啟／開關中）、紅＝異常（警報、倒數、故障、離線；五樓保全警報中／嚴重故障時紅色閃爍）。3D 房門燈光顏色不變。
+- UI 版本統一為 UI4.5.9：3D 左下角版本字樣、`alert-popup.js`、`smart-home.yaml`、Kiosk（`panel_page.html`、3D 與警報視窗）。HA 與 NAS kiosk 同步。
+
 ## 本次調整（V4.5.8 - 2026-12-12：五樓保全進房判斷與狀態燈光、頂樓樓梯燈偏暗、手機版保全區排版）
 
 - `08-5A五樓保全系統AI` 升級至 `V4.2.4`：修正 12-12 12:43／12:49 Kenny 不在家時有人進房間卻沒警報（樓梯線漏抓、書房線相隔 173 秒，舊的 15 秒跨線時間鏈不成立）。房門跨線、或頂樓攝影機模型判斷消失在房門（`input_text.topfloor_cam_ai_exit_last` → bedroom）都算進房，交給新腳本 `script.wu_lou_bao_quan_room_entry`（mode single）。
