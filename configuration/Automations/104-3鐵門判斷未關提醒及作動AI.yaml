@@ -1,8 +1,10 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 104-3鐵門判斷未關提醒及作動AI (V4.3.1)
+# 104-3鐵門判斷未關提醒及作動AI (V4.3.5)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.3.5（2026-12-23）：104-3B 修正：按牆上的小燕車庫主燈開關也算人為操作（原本由 800-15 代為切換、被誤認成自動化，觀察期內按開關不會取消自動關門）；自動化開關燈仍不取消。
+# - V4.3.4（2026-12-19）：鐵門開啟 10 分鐘提醒時加廣播，只播客廳 HomePod 與車庫攝影機喇叭（重要級；晚安／熟睡中依統一廣播規則不播）。
 # - V4.3.3（2026-12-05）：LINE 內容改用 to_json：原本 tojson 把 emoji（🚪🤖）跳脫成 \uXXXX 代理對，HA 解析後變成無效字元，紀錄器存不了這則事件（同 21B 12-05 13:12 的「surrogates not allowed」），訊息內容不變。
 # - V4.3.2（2026-11-06，補充）：10 分鐘提醒卡片改為專屬現代化卡片（notify_body.jinja V4.3.12），備註改成「有人手動開關車庫主燈」才取消關門。
 # - V4.3.2（2026-11-05）：觀察期內「車庫主燈狀態變化」只算人為開關（手按、HomeKit、手機），自動化／腳本開燈不取消自動關門（11-05 10:51 系統自己開燈做快照，反而把自動關門取消）；新增 104-3B 記錄人為開關時間。
@@ -20,7 +22,7 @@
 # - V3.1：改以 automation.tie_men_kai_guan 執行關門；修正執行期變數時機；LINE 改用 line_bot_target_user_id + tojson。
 # - V3.0：由「08鐵門判斷未關提醒V2」獨立重構；新增 10 分鐘提醒後 2 分鐘關門觀察與自動關門/取消通知。
 # ─────────────────────────────────────────────────────────────
-- alias: 104-3鐵門判斷未關提醒及作動AI (V4.3.3)
+- alias: 104-3鐵門判斷未關提醒及作動AI (V4.3.4)
   id: ai_104_3_garage_gate_open_guard_and_autoclose
   description: >
     鐵門開啟達 10 分鐘且車庫無人車活動時先提醒；接續 2 分鐘觀察期，若無人車移動且車庫主燈狀態未改變則自動關門。
@@ -39,7 +41,7 @@
       event: start
 
   variables:
-    automation_version: "V4.3.3"
+    automation_version: "V4.3.4"
     line_bot_target_user_id: "{{ states('sensor.line_bot_target_user_id') }}"
     notif_title_important: "【智慧保全通知AI ({{ automation_version }})】重要 Important ⚠️"
     notif_title_emergency: "【智慧保全通知AI ({{ automation_version }})】緊急 Emergency 🚨"
@@ -187,6 +189,20 @@
           user_id: "{{ line_bot_target_user_id }}"
           preview: "{{ snap.url if snap is defined and snap is mapping and snap.url is defined else '' }}"
           enabled: "{{ line_user_valid and is_state('input_boolean.notify_line_emergency_enable', 'on') }}"
+
+    # V4.3.4：10 分鐘提醒同時廣播，只播客廳 HomePod 與車庫攝影機喇叭（不阻塞後續觀察）
+    - action: script.turn_on
+      target:
+        entity_id: script.announce
+      data:
+        variables:
+          level: important
+          kind: notice_important
+          player:
+            - media_player.ke_ting_homepod
+            - media_player.che_ku_she_ying_ji_speaker
+          mood_flash: false
+          message: "車庫鐵門已開啟超過十分鐘，兩分鐘內沒有人車活動將自動關閉。"
 
     - wait_for_trigger:
         - id: person_detected
@@ -473,8 +489,9 @@
       data:
         datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') if trigger.id == 'opened' else '1970-01-01 00:00:00' }}"
 
-# 車庫主燈人為開關記錄（context 沒有 parent_id＝不是自動化／腳本呼叫的：實體開關、HomeKit、App 都算）
-- alias: 104-3B車庫主燈人為開關記錄AI (V4.3.2)
+# 車庫主燈人為開關記錄（context 沒有 parent_id＝HomeKit、App 等 HA 以外的操作；
+#   牆上小燕按鈕是無線模式、由 800-15 代為切換，會有 parent_id，改看 input_text.terncy_btn_last 標記，5 秒內視為人為，做法同 104-1B）
+- alias: 104-3B車庫主燈人為開關記錄AI (V4.3.5)
   id: ai_104_3b_garage_light_manual
   description: 車庫主燈狀態變化且不是自動化／腳本造成的，才記錄時間，給 104-3 觀察期判斷用
   mode: queued
@@ -489,7 +506,12 @@
         - unknown
   conditions:
     - condition: template
-      value_template: "{{ trigger.to_state is not none and trigger.to_state.context.parent_id is none }}"
+      value_template: >-
+        {% set m = states('input_text.terncy_btn_last').split('|') %}
+        {{ trigger.to_state is not none
+           and (trigger.to_state.context.parent_id is none
+                or (m | length == 2 and trigger.entity_id in m[0].split(',')
+                    and (as_timestamp(now()) - (m[1] | float(0))) < 5)) }}
   actions:
     - action: input_datetime.set_datetime
       target:
