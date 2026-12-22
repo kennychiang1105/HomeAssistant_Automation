@@ -89,7 +89,7 @@
 | `configuration/Automations/100C_GoogleHome情境虛擬按鈕橋接AI.yaml` | `100C GoogleHome情境虛擬按鈕橋接AI (V4.2.2)` | `ai_100c_googlehome_scene_virtual_button_bridge` | `V4.2.2` |
 | `configuration/Automations/104-1車庫鐵門感應燈AI.yaml` | `104-1車庫鐵門感應燈AI (V4.2.0) / 104-1B車庫燈手動關閉冷卻AI (V4.2.0) / 104-1C全員離家關閉車庫燈AI (V4.2.0)` | `ai_104_1_garage_gate_motion_light` / `ai_104_1b_garage_manual_off_cooldown` / `ai_104_1c_garage_all_away_off` | `V4.2.0` / `V4.2.0` / `V4.2.0` |
 | `configuration/Automations/104-2車輛動態辨識系統AI.yaml` | `104-2車輛動態辨識系統AI (V4.4.3)` | `ai_lpr_recognition` | `V4.4.3` |
-| `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.3)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.2)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
+| `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.4)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.5)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
 | `configuration/Automations/104-4車庫回家通知系統AI.yaml` | `104-4車庫回家通知系統AI (V4.3.0)` | `ai_104_4_garage_arrival_notice` | `V4.3.0` |
 | `configuration/Automations/104-5車輛準備出門偵測AI.yaml` | `104-5車輛準備出門偵測AI (V4.5.2) / 104-5B車輛準備出門旗標復歸AI (V4.3.0-beta 1) / 104-5C車庫車輛樣板學習AI (V4.3.0-beta 1) / 104-5D車輛由後位移到前位提早開門AI (V4.4.4)` | `ai_104_5_garage_depart_watch` / `ai_104_5b_garage_depart_candidate_reset` / `ai_104_5c_garage_learn` / `ai_104_5d_garage_early_open_on_move` | `V4.5.2` / `V4.3.0-beta 1` / `V4.3.0-beta 1` / `V4.4.4` |
 | `configuration/Automations/104-7車庫攝影機跨線記錄AI.yaml` | `104-7車庫攝影機跨線記錄AI (V1.0.0)` | `ai_104_7_garage_line_cross_log` | `V1.0.0` |
@@ -312,6 +312,12 @@
 | `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.0) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.0` |
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
+
+## 本次調整（V4.5.9 之後，尚未發布 - 2026-12-23：鐵門提醒廣播、小燕開關人為判斷、SOP-28）
+
+- `104-3鐵門判斷未關提醒及作動AI` 升級至 `V4.3.4`（2026-12-19）：鐵門開啟滿 10 分鐘的提醒加廣播，只播客廳 HomePod 與車庫攝影機喇叭；不延後 2 分鐘觀察期，晚安／熟睡中依 SOP-23 不播。
+- `104-3B車庫主燈人為開關記錄AI` 升級至 `V4.3.5`（2026-12-23）：牆上的小燕車庫主燈開關也算人為操作，觀察期內按下會取消自動關門（原本由 800-15 代為切換、帶 parent_id，被誤認成自動化）；自動化開關燈仍不取消。
+- `PROJECT_RULES.md` 新增 SOP-28：判斷「人為操作」還是「自動化操作」，不能只看 parent_id，要一併看 `input_text.terncy_btn_last`。
 
 ## 本次調整（V4.5.9 - 2026-12-17：3D 畫面 WebGL 釋放修正、保全狀態圖示顏色統一、UI4.5.9）
 
