@@ -1,5 +1,7 @@
 ﻿#!/usr/bin/env python3
-"""離家入侵偵測：感應器穩定度統計（V4.1.6）。
+"""離家入侵偵測：感應器穩定度統計（V4.1.7）。
+
+V4.1.7（2026-12-25）：① HA 重啟後大門狀態是 unknown，第一次開門（unknown → on）也算門鎖訊號；② 08-7C 的 roles 固定排序，內容沒變就不重寫檔案。
 
 每週（08-7D 自動化）或手動執行：用資料庫紀錄統計「全員離家且網關離家」期間各感應器的表現，
   · 不穩的（離線比例過高、離家時一直自己亂跳）→ 排除
@@ -137,6 +139,8 @@ def main():
                     sig += 1
                 elif role == "lock" and s not in BAD and prev not in BAD and s != prev:
                     sig += 1
+                elif role == "lock" and eid.endswith("door_state") and prev == "unknown" and s == "on":
+                    sig += 1          # 重啟後第一次開門（與 08-7C 的條件一致）
                 elif role == "garage" and s in ("open", "opening") and prev in ("closed", "closing"):
                     sig += 1
                 elif role == "er_lou" and s == "on" and prev != "on":
@@ -204,18 +208,19 @@ def main():
     # ---- 收集自動化（所有候選的觸發清單）----
     interior = sorted(e for e, r in cand.items() if r == "interior")
     locks = sorted(e for e, r in cand.items() if r == "lock")
-    roles = {e: r for e, r in cand.items()}
+    roles = dict(sorted(cand.items()))   # 固定順序，避免每週只因排列不同就重寫
     def yl(items, ind):
         return "\n".join("%s- %s" % (" " * ind, i) for i in items)
     yaml_text = """# ──────────────────────────────────────────────
-# 08-7C入侵偵測訊號收集AI (V4.1.6)  ※ 由 scripts/intrusion_stats.py 自動產生，請勿手改（下次統計會覆蓋）
+# 08-7C入侵偵測訊號收集AI (V4.1.7)  ※ 由 scripts/intrusion_stats.py 自動產生，請勿手改（下次統計會覆蓋）
 # 更新紀錄：
+# - V4.1.7（2026-12-25）：HA 重啟後大門狀態是 unknown，第一次開門（unknown → on）也算門鎖訊號；感應器清單固定排序。
 # - V4.1.6（2026-10-12）：新增。把所有「候選」感應器（室內動作、客廳門鎖、車庫鐵門、二樓門鎖）的觸發統一轉成 intrusion_signal 事件，
 #   給 08-7離家入侵偵測AI 判斷；是否監控由 sensor.intrusion_sensor_lists／手動覆寫決定（不穩的在那邊被排除）。
 # 產生時間：%s
 # ──────────────────────────────────────────────
 - id: ai_08_7c_intrusion_signal_collector
-  alias: 08-7C入侵偵測訊號收集AI (V4.1.6)
+  alias: 08-7C入侵偵測訊號收集AI (V4.1.7)
   description: 把候選感應器的觸發轉成 intrusion_signal 事件（自動產生）。
   mode: queued
   max: 30
@@ -242,13 +247,15 @@ def main():
       entity_id: input_boolean.er_lou_men_suo_tong_bu_kai_guan
       to: "on"
   conditions:
-    - alias: "客廳門鎖：只算真的有變化（不算離線／重新連線）"
+    - alias: "客廳門鎖：只算真的有變化（不算離線／重新連線；重啟後第一次開門 unknown → on 要算）"
       condition: template
       value_template: >-
         {{ trigger.id != 'lock' or (trigger.from_state is not none and trigger.to_state is not none
-           and trigger.from_state.state not in ['unavailable', 'unknown']
            and trigger.to_state.state not in ['unavailable', 'unknown']
-           and trigger.from_state.state != trigger.to_state.state) }}
+           and trigger.from_state.state != trigger.to_state.state
+           and (trigger.from_state.state not in ['unavailable', 'unknown']
+                or (trigger.from_state.state == 'unknown' and trigger.to_state.state == 'on'
+                    and trigger.entity_id.endswith('door_state')))) }}
   actions:
     - event: intrusion_signal
       event_data:
