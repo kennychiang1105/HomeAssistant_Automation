@@ -1,6 +1,8 @@
 # ──────────────────────────────────────────────
 # Helpers（V4.1.0）
 # ──────────────────────────────────────────────
+# 變更 (2026-12-25)：at_home_*（在不在家／AP MAC）在手機追蹤變成 unavailable／unknown 時（UniFi 斷線或重新載入）沿用斷線前的狀態，最多 30 分鐘；
+#   避免 UniFi 斷線幾秒～幾分鐘時全家變「離家」、五樓保全短暫變成警戒中（12-24、12-25）。
 # 變更 (V4.1.5，2026-10-11)：廚房「空氣品質危險」旗標（kitchenmqtt_pm25_homekit_alarm）條件由「PM2.5>35 或 CO2>1000」改為「PM2.5>35 或 CO2>1500 或 TVOC>600 ppb」（CO2 與 06 的重要門檻一致；新增 TVOC）。需 mqtt.reload 生效。
 # 變更 (V4.1.0)：at_home_* 範本（binary_sensor／ap_mac，Kenny／Elay／Jerry／Iris）改為優先讀 person.* 的 device_trackers，沒有才退回 input_text／預設；
 #   garage_light_cooldown_sec 預設改為 120 秒；V4.1 新增功能的 helper 一律放獨立的 packages/v41_*.yaml（不寫進本檔）。
@@ -1524,31 +1526,46 @@ template:
           device_class: presence
           state: >-
             {% set pt = state_attr('person.kenny','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone_duo_kenny'] %}
-            {{ expand(ids) | selectattr('state','eq','home') | list | count > 0 }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if expand(ids) | selectattr('state','eq','home') | list | count > 0 %}true
+            {% elif bad and this.state in ['on','off'] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state == 'on' }}
+            {% else %}false{% endif %}
         - name: at_home_kenny_ipad
           unique_id: at_home_kenny_ipad
           device_class: presence
           state: >-
             {% set ids = ['device_tracker.ipad_pro_2024_kenny'] %}
-            {{ expand(ids) | selectattr('state','eq','home') | list | count > 0 }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if expand(ids) | selectattr('state','eq','home') | list | count > 0 %}true
+            {% elif bad and this.state in ['on','off'] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state == 'on' }}
+            {% else %}false{% endif %}
         - name: at_home_elay
           unique_id: at_home_elay
           device_class: presence
           state: >-
             {% set pt = state_attr('person.elay','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.unifi_16_cc_a1_4d_4f_42_default'] %}
-            {{ expand(ids) | selectattr('state','eq','home') | list | count > 0 }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if expand(ids) | selectattr('state','eq','home') | list | count > 0 %}true
+            {% elif bad and this.state in ['on','off'] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state == 'on' }}
+            {% else %}false{% endif %}
         - name: at_home_jerry
           unique_id: at_home_jerry
           device_class: presence
           state: >-
             {% set pt = state_attr('person.jerry','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone_16_jerry'] %}
-            {{ expand(ids) | selectattr('state','eq','home') | list | count > 0 }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if expand(ids) | selectattr('state','eq','home') | list | count > 0 %}true
+            {% elif bad and this.state in ['on','off'] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state == 'on' }}
+            {% else %}false{% endif %}
         - name: at_home_iris
           unique_id: at_home_iris
           device_class: presence
           state: >-
             {% set pt = state_attr('person.iris','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone13promaxiris'] %}
-            {{ expand(ids) | selectattr('state','eq','home') | list | count > 0 }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if expand(ids) | selectattr('state','eq','home') | list | count > 0 %}true
+            {% elif bad and this.state in ['on','off'] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state == 'on' }}
+            {% else %}false{% endif %}
         - name: at_home_anyone_home
           unique_id: at_home_anyone_home
           device_class: occupancy
@@ -1653,28 +1670,40 @@ template:
             {% set pt = state_attr('person.kenny','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone_duo_kenny'] %}
             {% set homes = expand(ids) | selectattr('state','eq','home') | selectattr('attributes.ap_mac','defined') | list %}
             {% set e = homes[0] if homes else none %}
-            {{ state_attr(e.entity_id, 'ap_mac') if e and state_attr(e.entity_id, 'ap_mac') is not none else '離家' }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if e and state_attr(e.entity_id, 'ap_mac') is not none %}{{ state_attr(e.entity_id, 'ap_mac') }}
+            {% elif bad and this.state not in ['unavailable','unknown',''] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state }}
+            {% else %}離家{% endif %}
         - name: at_home_elay_ap_mac
           unique_id: at_home_elay_ap_mac
           state: >-
             {% set pt = state_attr('person.elay','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.unifi_16_cc_a1_4d_4f_42_default'] %}
             {% set homes = expand(ids) | selectattr('state','eq','home') | selectattr('attributes.ap_mac','defined') | list %}
             {% set e = homes[0] if homes else none %}
-            {{ state_attr(e.entity_id, 'ap_mac') if e and state_attr(e.entity_id, 'ap_mac') is not none else '離家' }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if e and state_attr(e.entity_id, 'ap_mac') is not none %}{{ state_attr(e.entity_id, 'ap_mac') }}
+            {% elif bad and this.state not in ['unavailable','unknown',''] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state }}
+            {% else %}離家{% endif %}
         - name: at_home_jerry_ap_mac
           unique_id: at_home_jerry_ap_mac
           state: >-
             {% set pt = state_attr('person.jerry','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone_16_jerry'] %}
             {% set homes = expand(ids) | selectattr('state','eq','home') | selectattr('attributes.ap_mac','defined') | list %}
             {% set e = homes[0] if homes else none %}
-            {{ state_attr(e.entity_id, 'ap_mac') if e and state_attr(e.entity_id, 'ap_mac') is not none else '離家' }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if e and state_attr(e.entity_id, 'ap_mac') is not none %}{{ state_attr(e.entity_id, 'ap_mac') }}
+            {% elif bad and this.state not in ['unavailable','unknown',''] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state }}
+            {% else %}離家{% endif %}
         - name: at_home_iris_ap_mac
           unique_id: at_home_iris_ap_mac
           state: >-
             {% set pt = state_attr('person.iris','device_trackers') %}{% set ids = (pt | list) if pt else ['device_tracker.iphone13promaxiris'] %}
             {% set homes = expand(ids) | selectattr('state','eq','home') | selectattr('attributes.ap_mac','defined') | list %}
             {% set e = homes[0] if homes else none %}
-            {{ state_attr(e.entity_id, 'ap_mac') if e and state_attr(e.entity_id, 'ap_mac') is not none else '離家' }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if e and state_attr(e.entity_id, 'ap_mac') is not none %}{{ state_attr(e.entity_id, 'ap_mac') }}
+            {% elif bad and this.state not in ['unavailable','unknown',''] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state }}
+            {% else %}離家{% endif %}
         - name: at_home_kenny_location
           unique_id: at_home_kenny_location
           state: >-
@@ -1690,7 +1719,10 @@ template:
             {% set ids = ['device_tracker.ipad_pro_2024_kenny'] %}
             {% set homes = expand(ids) | selectattr('state','eq','home') | selectattr('attributes.ap_mac','defined') | list %}
             {% set e = homes[0] if homes else none %}
-            {{ state_attr(e.entity_id, 'ap_mac') if e and state_attr(e.entity_id, 'ap_mac') is not none else '離家' }}
+            {% set bad = expand(ids) | selectattr('state','in',['unavailable','unknown']) | list %}
+            {% if e and state_attr(e.entity_id, 'ap_mac') is not none %}{{ state_attr(e.entity_id, 'ap_mac') }}
+            {% elif bad and this.state not in ['unavailable','unknown',''] and (now() - (bad | map(attribute='last_changed') | max)).total_seconds() < 1800 %}{{ this.state }}
+            {% else %}離家{% endif %}
         - name: at_home_kenny_ipad_location
           unique_id: at_home_kenny_ipad_location
           state: >-

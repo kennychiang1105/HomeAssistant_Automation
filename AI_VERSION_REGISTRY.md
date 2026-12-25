@@ -71,7 +71,7 @@
 | `configuration/Automations/08-5M頂樓攝影機模型分析AI.yaml` | `08-5M頂樓攝影機模型分析AI (V4.3.4-beta 1)` | `ai_08_5m_topfloor_cam_ai` | `V4.3.4-beta 1` |
 | `packages/v43_topfloor_cam_ai.yaml` | `頂樓攝影機模型判斷AI (V4.3.12)`（script.topfloor_cam_ai_loop、script.topfloor_cam_ai_exit） | `topfloor_cam_ai_loop` | `V4.3.12` |
 | `configuration/Automations/08-6離家保全系統AI.yaml` | `08-6離家保全系統AI (V4.0.1)` | `ai_away_security_system` | `V4.0.1` |
-| `configuration/Automations/08-7A自動晚安情境AI.yaml` | `08-7A自動晚安情境AI (V4.2.2)` | `ai_08_7a_auto_goodnight_scene` | `V4.2.2` |
+| `configuration/Automations/08-7A自動晚安情境AI.yaml` | `08-7A自動晚安情境AI (V4.2.3)` | `ai_08_7a_auto_goodnight_scene` | `V4.2.3` |
 | `configuration/Automations/08-7B二樓夜間防下樓AI.yaml` | `08-7B二樓夜間防下樓AI (V4.3.6) / 08-7B二樓夜間防下樓｜記錄晚安情境時間 (V4.3.6)` | `ai_08_7b_anti_down` / `ai_08_7b_anti_down_night_stamp` | `V4.3.6` / `V4.3.6` |
 | `configuration/Automations/08-7E噪音警告AI.yaml` | `08-7E噪音警告AI (V4.3.5) / 08-7E噪音警告｜開關卡住自動關回 (V4.3.5)` | `ai_08_7e_noise_warning` / `ai_08_7e_noise_warning_reset` | `V4.3.5` / `V4.3.5` |
 | `packages/v43_anti_down.yaml` | `二樓夜間防下樓＋噪音警告 (V4.3.6)`（binary_sensor.anti_down_window、script.noise_warn_flash） | `noise_warn_flash` | `V4.3.6` |
@@ -81,8 +81,8 @@
 | `configuration/Automations/08-8B廁所感應燈AI.yaml` | `08-8B廁所感應燈AI (V3.0.3) / 08-8B廁所感應燈重新偵測AI (V3.1.0) / 08-8B 廁所燈無人保險關燈AI (V3.2.0)` | `ai_08_8b_toilet_motion_light` / `ai_08_8b_toilet_motion_retrigger` / `ai_08_8b_toilet_idle_off` | `V3.0.3` / `V3.1.0` / `V3.2.0` |
 | `configuration/Automations/08-9Terncy無線開關單擊切換AI.yaml` | `08-9Terncy無線開關單擊切換AI (V4.1.1)` | `ai_08_9_terncy_wireless_single_toggle` | `V4.1.1` |
 | `configuration/Automations/09C電視待機喚醒AI.yaml` | `09C電視待機喚醒AI (V4.2.4) / 09C電視紅外線開關自動復位AI (V4.2.2)` | `ai_09c_tv_keepalive` / `ai_09c_tv_ir_reset` | `V4.2.4` / `V4.2.2` |
-| `configuration/Automations/100A自動啟動到家早安情境AI.yaml` | `100A自動啟動到家早安情境AI (V4.3.5)` | `ai_100a_auto_arrive_morning_v41` | `V4.3.5` |
-| `configuration/Automations/100B自動離家AI.yaml` | `100B自動離家AI (V4.2.2)` | `ai_auto_leave_system` | `V4.2.2` |
+| `configuration/Automations/100A自動啟動到家早安情境AI.yaml` | `100A自動啟動到家早安情境AI (V4.3.8)` | `ai_100a_auto_arrive_morning_v41` | `V4.3.8` |
+| `configuration/Automations/100B自動離家AI.yaml` | `100B自動離家AI (V4.2.5)` | `ai_auto_leave_system` | `V4.2.5` |
 | `configuration/Automations/100C1客廳門鎖電量分級通知AI.yaml` | `100C1客廳門鎖電量分級通知AI (V4.0.1)` | `ai_doorlock_battery_stage_notify` | `V4.0.1` |
 | `configuration/Automations/100C2客廳門鎖電量分級通知AI.yaml` | `100C2客廳門鎖電量分級通知AI (V4.0.1)` | `ai_doorlock_battery_cycle_calibration` | `V4.0.1` |
 | `configuration/Automations/100C3客廳門鎖電量下降時間紀錄AI.yaml` | `100C3客廳門鎖電量下降時間紀錄AI (V3.0)` | `ai_doorlock_battery_drop_timestamp_recorder` | `V3.0` |
@@ -313,11 +313,16 @@
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
 
-## 本次調整（V4.5.9 之後，尚未發布 - 2026-12-23：鐵門提醒廣播、小燕開關人為判斷、SOP-28）
+## 本次調整（V4.5.10 - 2026-12-25：手機位置誤判修正、離家到家加入二樓門鎖判斷、鐵門提醒廣播、小燕開關人為判斷、SOP-28）
 
 - `104-3鐵門判斷未關提醒及作動AI` 升級至 `V4.3.4`（2026-12-19）：鐵門開啟滿 10 分鐘的提醒加廣播，只播客廳 HomePod 與車庫攝影機喇叭；不延後 2 分鐘觀察期，晚安／熟睡中依 SOP-23 不播。
 - `104-3B車庫主燈人為開關記錄AI` 升級至 `V4.3.5`（2026-12-23）：牆上的小燕車庫主燈開關也算人為操作，觀察期內按下會取消自動關門（原本由 800-15 代為切換、帶 parent_id，被誤認成自動化）；自動化開關燈仍不取消。
 - `PROJECT_RULES.md` 新增 SOP-28：判斷「人為操作」還是「自動化操作」，不能只看 parent_id，要一併看 `input_text.terncy_btn_last`。
+- 手機位置誤判修正（2026-12-25，依 11-25～12-25 紀錄回放驗證）：
+  · `100B自動離家AI` `V4.2.5`：判離家要有出門證據（車庫鐵門或二樓大門 20 分鐘內開過）；沒有證據時等全員手機確定離線 10 分鐘，同時補判漏掉的離家。
+  · `100A自動啟動到家早安情境AI` `V4.3.8`：「有人回到家」要有 AP 位置，或鐵門／二樓大門 5 分鐘內開過；離家情境 15 分鐘內從車庫／三樓跳到客廳不算。
+  · `08-7A自動晚安情境AI` `V4.2.3`：Kenny 不在家時二樓要連續無人 20 分鐘；手機在家但讀不到 AP 時先不啟動。
+  · `packages/helper.yaml`：UniFi 斷線時 `at_home_*` 沿用斷線前狀態，最多 30 分鐘。
 
 ## 本次調整（V4.5.9 - 2026-12-17：3D 畫面 WebGL 釋放修正、保全狀態圖示顏色統一、UI4.5.9）
 
