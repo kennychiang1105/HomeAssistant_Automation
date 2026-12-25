@@ -1,18 +1,19 @@
 # ──────────────────────────────────────────────
-# 08-7C入侵偵測訊號收集AI (V4.1.6)  ※ 由 scripts/intrusion_stats.py 自動產生，請勿手改（下次統計會覆蓋）
+# 08-7C入侵偵測訊號收集AI (V4.1.7)  ※ 由 scripts/intrusion_stats.py 自動產生，請勿手改（下次統計會覆蓋）
 # 更新紀錄：
+# - V4.1.7（2026-12-25）：HA 重啟後大門狀態是 unknown，第一次開門（unknown → on）也算門鎖訊號；感應器清單固定排序。
 # - V4.1.6（2026-10-12）：新增。把所有「候選」感應器（室內動作、客廳門鎖、車庫鐵門、二樓門鎖）的觸發統一轉成 intrusion_signal 事件，
 #   給 08-7離家入侵偵測AI 判斷；是否監控由 sensor.intrusion_sensor_lists／手動覆寫決定（不穩的在那邊被排除）。
-# 產生時間：2026-11-01 03:50
+# 產生時間：2026-12-25 16:16
 # ──────────────────────────────────────────────
 - id: ai_08_7c_intrusion_signal_collector
-  alias: 08-7C入侵偵測訊號收集AI (V4.1.6)
+  alias: 08-7C入侵偵測訊號收集AI (V4.1.7)
   description: 把候選感應器的觸發轉成 intrusion_signal 事件（自動產生）。
   mode: queued
   max: 30
   max_exceeded: silent
   variables:
-    roles: {"cover.garage": "garage", "input_boolean.er_lou_men_suo_tong_bu_kai_guan": "er_lou", "binary_sensor.shu_fang_gan_ying_kai_guan_motion_left": "interior", "binary_sensor.shu_fang_gan_ying_kai_guan_motion_right": "interior", "binary_sensor.unknown_zhan_kong": "interior", "binary_sensor.g6_instant_motion": "interior", "binary_sensor.che_ku_she_ying_ji_person_detected": "interior", "binary_sensor.wu_lou_she_ying_ji_motion": "interior", "binary_sensor.wu_lou_she_ying_ji_person_detected": "interior", "binary_sensor.0x54ef4410007ac23c_door_state": "lock", "binary_sensor.0x54ef4410007ac23c_latch_state": "lock", "binary_sensor.0x54ef4410007ac23c_lock_by_handle": "lock", "binary_sensor.kitchen_motion": "interior", "binary_sensor.e406bf25caa1_motion": "interior", "binary_sensor.ding_lou_ding_lou_she_ying_ji_motion": "interior", "binary_sensor.che_ku_che_ku_she_ying_ji_motion": "interior", "binary_sensor.e406bf25cfea_motion": "interior"}
+    roles: {"binary_sensor.0x54ef4410007ac23c_door_state": "lock", "binary_sensor.0x54ef4410007ac23c_latch_state": "lock", "binary_sensor.0x54ef4410007ac23c_lock_by_handle": "lock", "binary_sensor.che_ku_che_ku_she_ying_ji_motion": "interior", "binary_sensor.che_ku_she_ying_ji_person_detected": "interior", "binary_sensor.ding_lou_ding_lou_she_ying_ji_motion": "interior", "binary_sensor.e406bf25caa1_motion": "interior", "binary_sensor.e406bf25cfea_motion": "interior", "binary_sensor.g6_instant_motion": "interior", "binary_sensor.kitchen_motion": "interior", "binary_sensor.shu_fang_gan_ying_kai_guan_motion_left": "interior", "binary_sensor.shu_fang_gan_ying_kai_guan_motion_right": "interior", "binary_sensor.unknown_zhan_kong": "interior", "binary_sensor.wu_lou_she_ying_ji_motion": "interior", "binary_sensor.wu_lou_she_ying_ji_person_detected": "interior", "cover.garage": "garage", "input_boolean.er_lou_men_suo_tong_bu_kai_guan": "er_lou"}
   triggers:
     - trigger: state
       id: interior
@@ -50,13 +51,15 @@
       entity_id: input_boolean.er_lou_men_suo_tong_bu_kai_guan
       to: "on"
   conditions:
-    - alias: "客廳門鎖：只算真的有變化（不算離線／重新連線）"
+    - alias: "客廳門鎖：只算真的有變化（不算離線／重新連線；重啟後第一次開門 unknown → on 要算）"
       condition: template
       value_template: >-
         {{ trigger.id != 'lock' or (trigger.from_state is not none and trigger.to_state is not none
-           and trigger.from_state.state not in ['unavailable', 'unknown']
            and trigger.to_state.state not in ['unavailable', 'unknown']
-           and trigger.from_state.state != trigger.to_state.state) }}
+           and trigger.from_state.state != trigger.to_state.state
+           and (trigger.from_state.state not in ['unavailable', 'unknown']
+                or (trigger.from_state.state == 'unknown' and trigger.to_state.state == 'on'
+                    and trigger.entity_id.endswith('door_state')))) }}
   actions:
     - event: intrusion_signal
       event_data:

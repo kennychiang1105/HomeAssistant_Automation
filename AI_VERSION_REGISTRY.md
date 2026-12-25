@@ -75,7 +75,7 @@
 | `configuration/Automations/08-7B二樓夜間防下樓AI.yaml` | `08-7B二樓夜間防下樓AI (V4.3.6) / 08-7B二樓夜間防下樓｜記錄晚安情境時間 (V4.3.6)` | `ai_08_7b_anti_down` / `ai_08_7b_anti_down_night_stamp` | `V4.3.6` / `V4.3.6` |
 | `configuration/Automations/08-7E噪音警告AI.yaml` | `08-7E噪音警告AI (V4.3.5) / 08-7E噪音警告｜開關卡住自動關回 (V4.3.5)` | `ai_08_7e_noise_warning` / `ai_08_7e_noise_warning_reset` | `V4.3.5` / `V4.3.5` |
 | `packages/v43_anti_down.yaml` | `二樓夜間防下樓＋噪音警告 (V4.3.6)`（binary_sensor.anti_down_window、script.noise_warn_flash） | `noise_warn_flash` | `V4.3.6` |
-| `configuration/Automations/08-7C入侵偵測訊號收集AI.yaml` | `08-7C入侵偵測訊號收集AI (V4.1.6)` | `ai_08_7c_intrusion_signal_collector` | `V4.1.6` |
+| `configuration/Automations/08-7C入侵偵測訊號收集AI.yaml` | `08-7C入侵偵測訊號收集AI (V4.1.7)` | `ai_08_7c_intrusion_signal_collector` | `V4.1.7` |
 | `configuration/Automations/08-7離家入侵偵測AI.yaml` | `08-7離家入侵偵測AI (V4.2.2) / 08-7D入侵偵測感應器統計AI (V4.2.2)` | `ai_08_7_intrusion_watch` / `ai_08_7d_intrusion_stats` | `V4.2.2` / `V4.2.2` |
 | `configuration/Automations/08-8A廚房感應燈AI.yaml` | `08-8A 廚房感應燈AI (V3.2) / 08-8A 廚房感應燈重新偵測AI (V3.3.0) / 08-8A 廚房燈無人保險關燈AI (V3.4.0)` | `ai_08_8a_kitchen_motion_light` / `ai_08_8a_kitchen_motion_retrigger` / `ai_08_8a_kitchen_idle_off` | `V3.2` / `V3.3.0` / `V3.4.0` |
 | `configuration/Automations/08-8B廁所感應燈AI.yaml` | `08-8B廁所感應燈AI (V3.0.3) / 08-8B廁所感應燈重新偵測AI (V3.1.0) / 08-8B 廁所燈無人保險關燈AI (V3.2.0)` | `ai_08_8b_toilet_motion_light` / `ai_08_8b_toilet_motion_retrigger` / `ai_08_8b_toilet_idle_off` | `V3.0.3` / `V3.1.0` / `V3.2.0` |
@@ -323,6 +323,7 @@
   · `100A自動啟動到家早安情境AI` `V4.3.8`：「有人回到家」要有 AP 位置，或鐵門／二樓大門 5 分鐘內開過；離家情境 15 分鐘內從車庫／三樓跳到客廳不算。
   · `08-7A自動晚安情境AI` `V4.2.3`：Kenny 不在家時二樓要連續無人 20 分鐘；手機在家但讀不到 AP 時先不啟動。
   · `packages/helper.yaml`：UniFi 斷線時 `at_home_*` 沿用斷線前狀態，最多 30 分鐘。
+- `08-7C入侵偵測訊號收集AI` 升級至 `V4.1.7`（2026-12-25，由 `scripts/intrusion_stats.py` 產生）：HA 重啟後大門狀態是 unknown，第一次開門（unknown → on）也算門鎖訊號；感應器清單固定排序，內容沒變時每週統計不再重寫檔案。
 
 ## 本次調整（V4.5.9 - 2026-12-17：3D 畫面 WebGL 釋放修正、保全狀態圖示顏色統一、UI4.5.9）
 
