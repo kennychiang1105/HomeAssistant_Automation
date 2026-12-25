@@ -1,7 +1,10 @@
 # ─────────────────────────────────────────────────────────────
-# 08-7A自動晚安情境AI (V4.2.2)
+# 08-7A自動晚安情境AI (V4.2.3)
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
+# - V4.2.3（2026-12-25）：① Kenny 還沒回家時，二樓要連續無人 20 分鐘才自動晚安（原 90 秒；11-25～12-24 有 8 次都是 Jerry 暫時上樓就啟動，15 分鐘內又有人回二樓）；Kenny 在家維持 90 秒。
+#   ② 有人的手機在家但讀不到 AP（位置暫時是「離家」）時先不啟動（11-26 22:04 Jerry 剛到家就晚安）。
+#   新增觸發 second_floor_empty_long（20 分鐘）補上前面沒放行的；二樓變無人之後才被人關掉晚安的，不會再自動開。
 # - V4.2.2（2026-10-23）：依 SOP-20 新增 HA 重啟接手（ha_start）：重啟後 delay 90 秒重新檢查二樓無人與就寢安全區條件，符合則自動執行晚安情境。
 # - V3.4.0 (Patch a)：修補版；修正三樓臥室觀察期取消邏輯的範圍限制（解決同行家人已在「離家」時被誤當作取消條件之 bug）：
 #                     1. 將全域即時取消條件限定於活動區（客廳/廚房/廁所/車庫），「離家」對其他家人保持為安全就寢/不在家狀態。
@@ -24,7 +27,7 @@
 # - V3.0.1：修補版；補齊二樓坪幕感應綜合判斷 helper 依賴，沿用 AtHome AP MAC 區域判斷邏輯。
 # - V3.0：功能版；新增跨夜時間自動晚安情境，於 21:00 後或 03:00 前且二樓無人時執行晚安情境；以單一跨夜 time 條件與晚安 helper off 防止重複觸發。
 # ─────────────────────────────────────────────────────────────
-- alias: 08-7A自動晚安情境AI (V4.2.2)
+- alias: 08-7A自動晚安情境AI (V4.2.3)
   id: ai_08_7a_auto_goodnight_scene
   description: >
     晚間 21:00 後至凌晨 05:00 前，若二樓 AP/人員綜合判定連續 90 秒無人，
@@ -40,6 +43,13 @@
       to: "off"
       for:
         seconds: 90
+    # V4.2.3：90 秒時沒放行（Kenny 不在家、或有人手機讀不到 AP）的，二樓連續無人 20 分鐘再判斷一次
+    - id: second_floor_empty_long
+      platform: state
+      entity_id: binary_sensor.er_lou_ping_mu_gan_ying_zong_he_pan_duan
+      to: "off"
+      for:
+        minutes: 20
     - id: night_check
       platform: time
       at: "21:00:00"
@@ -71,6 +81,20 @@
         {% set valid_members = members | reject('in', invalid) | list %}
         {# 有效成員大於 0 ，且全部都在安全位置才放行 #}
         {{ valid_members | count > 0 and (valid_members | reject('in', safe_locations) | list | count == 0) }}
+    # V4.2.3：Kenny 不在家時二樓要連續無人 20 分鐘；20 分鐘觸發只補「二樓變無人之後沒有人關過晚安」的情況
+    - condition: template
+      value_template: >-
+        {% set f2 = states.binary_sensor.er_lou_ping_mu_gan_ying_zong_he_pan_duan %}
+        {{ (is_state('binary_sensor.at_home_kenny', 'on') or (now() - f2.last_changed).total_seconds() >= 1195)
+           and (trigger.id | default('') != 'second_floor_empty_long' or states.input_boolean.aqara_wan_an.last_changed < f2.last_changed) }}
+    # V4.2.3：手機在家但讀不到 AP（位置顯示離家）＝位置還不確定，先不啟動
+    - condition: template
+      value_template: >-
+        {% set ns = namespace(unsure=false) %}
+        {% for p in ['kenny', 'elay', 'jerry', 'iris'] %}
+          {% if is_state('binary_sensor.at_home_' ~ p, 'on') and is_state('sensor.at_home_' ~ p ~ '_location', '離家') %}{% set ns.unsure = true %}{% endif %}
+        {% endfor %}
+        {{ not ns.unsure }}
 
   variables:
     automation_version: "V3.4.0"

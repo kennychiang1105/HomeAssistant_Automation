@@ -1,6 +1,11 @@
 # ──────────────────────────────────────────────
-# 100A自動啟動到家早安情境AI (V4.3.7)
+# 100A自動啟動到家早安情境AI (V4.3.8)
 # 更新紀錄：
+# - V4.3.8（2026-12-25）：修正手機位置誤判到家。
+#   ①「有人回到家」（arrive）要有到家的證據：至少一人讀得到 AP 位置，或車庫鐵門／二樓大門（門鎖 door_state）5 分鐘內開過
+#     （12-16 11:06 沒人在家，6 台手機平板同時被 UniFi 報成在家、都沒有 AP，保全被切成在家）。
+#     手機先連上、證據晚到時，由新觸發 arrive_ap（讀到位置 40 秒）、arrive_gate（鐵門開啟）、arrive_door（二樓大門打開）接著啟動。
+#   ② 離家情境啟動 15 分鐘內，從「車庫／三樓臥室」跳到「客廳」不算有人在客廳（12-03、12-17 Jerry 開車離開時手機短暫連到三樓、二樓 AP，離家情境被取消）。
 # - V4.3.7（2026-12-06，V4.5）：防下樓「手動開啟（直到關閉）」（input_boolean.anti_down_manual）開著時，同樣不自動啟動到家／早安情境。
 # - V4.3.6（2026-11-03）：自動啟動到家／早安情境不再發 HA 資訊通知（使用者要求）。
 # - V4.3.5（2026-10-29）：二樓夜間防下樓時間窗（binary_sensor.anti_down_window，見 08-7B）期間不自動啟動到家／早安情境，避免 Iris 夜間下樓、開燈被誤判成早安或在家。
@@ -24,7 +29,7 @@
 #   防重複沿用 aqara_last_away_goodnight_triggered（180 秒）；自動啟動後發 HA 資訊通知（不發 LINE），並寫 input_text.auto_scene_last。
 # ──────────────────────────────────────────────
 - id: ai_100a_auto_arrive_morning_v41
-  alias: 100A自動啟動到家早安情境AI (V4.3.7)
+  alias: 100A自動啟動到家早安情境AI (V4.3.8)
   description: >
     家裡有活動跡象（燈、風扇、鐵門關閉）且保全不是在家模式時，自動啟動早安或到家情境。
   mode: single
@@ -54,7 +59,7 @@
       {{ ((now() - trigger.from_state.last_changed).total_seconds() / 60) | round(0) | int if (trigger.id == 'arrive' and trigger.from_state is not none) else 0 }}
     who: "{{ states('sensor.at_home_who_home') }}"
     reason: >-
-      {% if trigger.id == 'living_room' %}{{ {'sensor.at_home_kenny_location': 'Kenny', 'sensor.at_home_iris_location': 'Iris', 'sensor.at_home_jerry_location': 'Jerry', 'sensor.at_home_elay_location': 'Elay'}.get(trigger.entity_id, '有人') }} 在客廳停留超過 1 分鐘（網關不在在家模式）{% elif trigger.id == 'lock_home' %}門鎖解除離家模式{% elif trigger.id == 'arrive' %}{{ who }} 回到家（家裡沒人 {{ away_min }} 分鐘後連上 Wi-Fi）{% else %}{{ reasons.get(trigger.id, trigger.id) }}{% endif %}
+      {% if trigger.id == 'living_room' %}{{ {'sensor.at_home_kenny_location': 'Kenny', 'sensor.at_home_iris_location': 'Iris', 'sensor.at_home_jerry_location': 'Jerry', 'sensor.at_home_elay_location': 'Elay'}.get(trigger.entity_id, '有人') }} 在客廳停留超過 1 分鐘（網關不在在家模式）{% elif trigger.id == 'lock_home' %}門鎖解除離家模式{% elif trigger.id == 'arrive' %}{{ who }} 回到家（家裡沒人 {{ away_min }} 分鐘後連上 Wi-Fi）{% elif trigger.id in ['arrive_ap', 'arrive_gate', 'arrive_door'] %}{{ who }} 回到家（{{ {'arrive_ap': '已讀到位置', 'arrive_gate': '車庫鐵門開啟', 'arrive_door': '二樓大門打開'}[trigger.id] }}）{% else %}{{ reasons.get(trigger.id, trigger.id) }}{% endif %}
   triggers:
     - trigger: state
       id: lamp
@@ -95,6 +100,30 @@
       from: "on"
       to: "off"
       for: "00:00:30"
+    - trigger: template
+      id: arrive_ap
+      alias: "[全員離家後] 手機先連上、之後才讀到位置 40 秒"
+      value_template: >-
+        {{ is_state('binary_sensor.at_home_nobody_home', 'off')
+           and [states('sensor.at_home_kenny_location'), states('sensor.at_home_elay_location'), states('sensor.at_home_jerry_location'), states('sensor.at_home_iris_location')]
+               | reject('in', ['離家', '離家確認中', '異常', '未知', 'unavailable', 'unknown']) | list | count > 0 }}
+      for: "00:00:40"
+    - trigger: state
+      id: arrive_gate
+      alias: "[全員離家後] 手機已連上，車庫鐵門開啟"
+      entity_id: cover.garage
+      not_from:
+        - unavailable
+        - unknown
+      to:
+        - opening
+        - open
+    - trigger: state
+      id: arrive_door
+      alias: "[全員離家後] 手機已連上，二樓大門打開"
+      entity_id: binary_sensor.0x54ef4410007ac23c_door_state
+      not_from: unavailable
+      to: "on"
     - trigger: state
       id: lock_home
       alias: "[門鎖] 解除離家模式（原 105）"
@@ -130,7 +159,7 @@
     - alias: "最早啟動時間（平日／假日不同）與 23:59 前"
       condition: template
       value_template: >-
-        {{ trigger.id in ['arrive', 'lock_home'] or (earliest[0:5] <= now().strftime('%H:%M') < '23:59') }}
+        {{ trigger.id in ['arrive', 'arrive_ap', 'arrive_gate', 'arrive_door', 'lock_home'] or (earliest[0:5] <= now().strftime('%H:%M') < '23:59') }}
     - alias: "3 分鐘內沒有離家／晚安剛觸發（防重複）"
       condition: template
       value_template: >-
@@ -151,6 +180,30 @@
              and (now() - states.input_boolean.aqara_li_jia.last_changed).total_seconds() > 600
              and trigger.from_state is not none
              and (now() - trigger.from_state.last_changed).total_seconds() > 600) }}
+    - alias: "到家觸發要有證據：有人讀得到 AP 位置，或鐵門／二樓大門 5 分鐘內開過"
+      condition: template
+      value_template: >-
+        {% set g = states['cover.garage'] %}{% set d = states['binary_sensor.0x54ef4410007ac23c_door_state'] %}
+        {% set known = [states('sensor.at_home_kenny_location'), states('sensor.at_home_elay_location'), states('sensor.at_home_jerry_location'), states('sensor.at_home_iris_location')]
+               | reject('in', ['離家', '離家確認中', '異常', '未知', 'unavailable', 'unknown']) | list | count > 0 %}
+        {{ trigger.id != 'arrive' or known
+           or ((g is not none and (g.state in ['open', 'opening', 'closing'] or (g.state == 'closed' and (now() - g.last_changed).total_seconds() < 300)))
+                       or (d is not none and (d.state == 'on' or (d.state == 'off' and (now() - d.last_changed).total_seconds() < 300)))) }}
+    - alias: "證據晚到的到家觸發：這一輪全員離家已確認、離家情境超過 10 分鐘、手機已連上"
+      condition: template
+      value_template: >-
+        {{ trigger.id not in ['arrive_ap', 'arrive_gate', 'arrive_door'] or (
+             is_state('binary_sensor.at_home_nobody_home', 'off')
+             and is_state('input_boolean.leave_notice_sent', 'on')
+             and is_state('input_boolean.aqara_li_jia', 'on')
+             and (now() - states.input_boolean.aqara_li_jia.last_changed).total_seconds() > 600) }}
+    - alias: "客廳觸發：離家情境 15 分鐘內從車庫／三樓跳到客廳不算（開車離開時手機短暫連到樓上 AP）"
+      condition: template
+      value_template: >-
+        {{ not (trigger.id == 'living_room' and trigger.from_state is not none
+                and trigger.from_state.state in ['車庫', '三樓臥室']
+                and is_state('input_boolean.aqara_li_jia', 'on')
+                and (now() - states.input_boolean.aqara_li_jia.last_changed).total_seconds() < 900) }}
     - alias: "燈光／設備／鐵門觸發：至少一位家人在家（避免非家人進屋讓網關自動變在家模式）"
       condition: template
       value_template: >-
@@ -163,7 +216,7 @@
       condition: or
       conditions:
         - condition: template
-          value_template: "{{ trigger.id in ['arrive', 'lock_home', 'living_room'] }}"
+          value_template: "{{ trigger.id in ['arrive', 'arrive_ap', 'arrive_gate', 'arrive_door', 'lock_home', 'living_room'] }}"
         - condition: state
           entity_id: light.yeelink_color5_4181_light
           state: "on"
