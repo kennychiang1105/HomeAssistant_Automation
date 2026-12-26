@@ -17,7 +17,7 @@
 
 ## 依賴版本
 - Helper 套件版本（`packages/helper.yaml`）：`V4.1.0`（V4.1.5 新增 `packages/v41_emergency_pause.yaml`、`v41_day_label.yaml`、`v41_living_fan.yaml`、`v41_garage_away.yaml`、`v41_disaster_notify.yaml`、`v41_summer_auto.yaml`）
-- configuration 主設定檔版本（`configuration.yaml`）：`V4.0.1`
+- configuration 主設定檔版本（`configuration.yaml`）：`V4.0.2`
 - 實體分類總表（`ENTITY_REGISTRY.md`）：`V1.0`
 
 <!-- STATS:BEGIN -->
@@ -155,6 +155,7 @@
 
 | 版本 | 日期 | 變更描述 |
 |---|---|---|
+| V4.0.2 | 2026-12-26 | `google_assistant` 的車庫與頂樓攝影機改為不開放給 Google Home（改由 Scrypted 接入），避免重複。用 `google_assistant.reload` 套用，不需重啟。 |
 | V4.0.1 | 2026-12-26 | `google_assistant` 改用新的 Google Home 專案與服務帳戶金鑰檔（金鑰檔已加入 `.gitignore`）；裝置清單與狀態回報設定不變。需重啟 HA，並在 Google Home App 重新連結。 |
 | V4.0 | 2026-10-11 | logger 降級事件觸發器「舊 device_id 已拆分」警告；recorder 排除 `ai_version_registry_dynamic`、`ai_version_snapshot_history`（屬性超過 16 KB）。需重啟 HA 生效。 |
 | V3.6 | 2026-10-08 | recorder 保留 45 天並排除高頻雜訊實體（`button.*_info`、網路使用率、耗電電流電壓）；新增自動化管理面板與整合儀表板 `lovelace-smart`；packages 新增與 `person` 設定。 |
@@ -338,6 +339,7 @@
 - UniFi 調整版本 `V1.0.4`：五樓 AP 5 GHz 無線頻道與頻寬優化（解決遊戲主機無法連上 5 GHz 並降低重傳率），同步調整遊戲主機連線規則對應。
 - `packages/v41_person.yaml`：路由器斷線或忙碌時，手機追蹤實體與所在 AP 沿用最後的值（恢復後再保留 30 秒），避免恢復連線被 `08-5F` 當成剛上樓而誤開頂樓情境。
 - `configuration.yaml` 升級至 `V4.0.1`：Google Home 改用新的專案，裝置清單與設定不變；金鑰檔加入 `.gitignore`。
+- `configuration.yaml` 升級至 `V4.0.2`：攝影機不再由 HA 開放給 Google Home（改由 Scrypted 接入），避免重複。
 - UI 版本統一為 UI4.5.11：3D 左下角版本字樣、`alert-popup.js`、`smart-home.yaml`、Kiosk（`panel_page.html`、3D 與警報視窗），畫面與功能不變。HA 與 NAS kiosk 同步。
 
 ## 本次調整（V4.5.10 重新發布 - 2026-12-26：主機與網路調整版本、漸進情境略過離線裝置、SOP-29）

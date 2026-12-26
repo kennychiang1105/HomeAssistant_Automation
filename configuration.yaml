@@ -1,7 +1,10 @@
 # ──────────────────────────────────────────────
-# AI Configuration（V4.0.1）
+# AI Configuration（V4.0.2）
 # ──────────────────────────────────────────────
 # 更新紀錄（統一格式）：
+# - V4.0.2（2026-12-26）：
+#   • google_assistant：攝影機不再由 HA 開放給 Google Home（改由 Scrypted 接入），避免重複。
+#
 # - V4.0.1（2026-12-26）：
 #   • google_assistant：改用新的 Google Home 專案與服務帳戶金鑰檔（金鑰檔不進 Git），裝置清單與狀態回報設定不變。
 #
@@ -315,7 +318,7 @@ google_assistant:
     camera.g6_instant_high_resolution_channel:
       name: "車庫攝影機"
       room: "車庫"
-      expose: true
+      expose: false
     switch.che_ku_zhu_deng:
       name: "車庫主燈"
       room: "車庫"
@@ -324,7 +327,7 @@ google_assistant:
     camera.wu_lou_she_ying_ji_high:
       name: "頂樓攝影機"
       room: "頂樓"
-      expose: true
+      expose: false
     climate.ding_lou_kong_diao:
       name: "頂樓空調"
       room: "頂樓"
