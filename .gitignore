@@ -6,6 +6,7 @@ secrets.yaml
 *.pem
 *.key
 google_assistant.json
+SERVICE_ACCOUNT.json
 
 # ──────── 系統動態狀態、資料庫與快取 ────────
 home-assistant_v2.db*

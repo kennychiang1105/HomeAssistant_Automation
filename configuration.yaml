@@ -1,7 +1,10 @@
 # ──────────────────────────────────────────────
-# AI Configuration（V4.0）
+# AI Configuration（V4.0.1）
 # ──────────────────────────────────────────────
 # 更新紀錄（統一格式）：
+# - V4.0.1（2026-12-26）：
+#   • google_assistant：改用新的 Google Home 專案與服務帳戶金鑰檔（金鑰檔不進 Git），裝置清單與狀態回報設定不變。
+#
 # - V4.0（2026-10-11，隨 V4.1.5）：
 #   • logger：`homeassistant.components.homeassistant.triggers.event` 降為 error，隱藏「事件觸發器指向舊 device_id（已拆分）」警告（舊 ID 實際仍會觸發，見 SOP-18；每次載入約 200 筆）。
 #   • recorder：排除 `sensor.ai_version_registry_dynamic`、`sensor.ai_version_snapshot_history`（屬性超過 16 KB 被資料庫丟棄；00-2A 只讀目前狀態，不需歷史）。
@@ -149,8 +152,8 @@ logger:
 
 #####google home
 google_assistant:
-  project_id: fluid-etching-332006
-  service_account: !include google_assistant.json
+  project_id: homeassistant-bridge-156bd
+  service_account: !include SERVICE_ACCOUNT.json
   report_state: true
   expose_by_default: false
   entity_config:
