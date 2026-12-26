@@ -1,6 +1,8 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
 # ─────────────────────────────────────────────────────────────
-# 00-2A更新紀錄推播AI (V3.3)
+# 00-2A更新紀錄推播AI (V4.1.0)
+# - V4.1.0（2026-12-26，功能版）：Windows Server、Scrypted、UniFi 各自的調整版本納入比對與推播，並多一段「主機與網路」說明（SOP-29）；
+#   只有主機與網路變動時，不再重複附上舊的自動化說明。
 # - V4.0.0：更新紀錄內文改為分段（系統版本／本次更新／簡要說明）、版本變動一行一項「舊 → 新」，簡要說明獨立成段（修正段落空行被模板吃掉的問題）。
 # - V4.0.0：更新紀錄通知改為扁平卡片（HA 通知與 LINE Flex 合併由 notify_dispatch 發送，一般級，沿用一般 LINE 開關）。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
@@ -9,7 +11,7 @@
 # - V3.3：新增手動更新說明欄位，推播時可附加人工補充內容。
 # - V3.2：改為動態掃描版本 + trigger-based template snapshot。
 # ─────────────────────────────────────────────────────────────
-- alias: 00-2A更新紀錄推播AI (V4.0.0)
+- alias: 00-2A更新紀錄推播AI (V4.1.0)
   id: ai_00_2a_release_note_push
   description: 每日 18:00 比對 HA/AI 版本，僅在有更新時推播變更摘要（HA + LINE 一般通知）。
   mode: single
@@ -17,7 +19,7 @@
     - platform: time
       at: "18:00:00"
   variables:
-    automation_version: "V4.0.0"
+    automation_version: "V4.1.0"
     line_bot_target_user_id: "{{ states('sensor.line_bot_target_user_id') }}"
     release_url: "https://github.com/kennychiang1105/HomeAssistant_Automation/releases/"
     invalid_texts: ["unknown", "unavailable", "none", "None", ""]
@@ -31,7 +33,7 @@
     automation_package_version: "{{ states('input_text.automation_package_version_manual') if states('input_text.automation_package_version_manual') not in invalid_texts else '未設定' }}"
     automation_framework_version: "{{ states('input_text.automation_framework_version_manual') if states('input_text.automation_framework_version_manual') not in invalid_texts else '未設定' }}"
     registry_versions: "{{ state_attr('sensor.ai_version_registry_dynamic', 'versions') if state_attr('sensor.ai_version_registry_dynamic', 'versions') is mapping else dict() }}"
-    current_versions: "{{ dict((registry_versions if registry_versions is mapping else dict()), system_operating_system_version={'name': 'Operating System版本', 'version': os_current_version, 'file': 'system_auto'}, manual_homekit_framework_version={'name': 'HomeKit架構版本', 'version': homekit_framework_version, 'file': 'manual_input'}, manual_automation_package_version={'name': '自動化更新包版本', 'version': automation_package_version, 'file': 'manual_input'}, manual_automation_framework_version={'name': '自動化架構版本', 'version': automation_framework_version, 'file': 'manual_input'}) }}"
+    current_versions: "{{ dict((registry_versions if registry_versions is mapping else dict()), system_operating_system_version={'name': 'Operating System版本', 'version': os_current_version, 'file': 'system_auto'}, manual_homekit_framework_version={'name': 'HomeKit架構版本', 'version': homekit_framework_version, 'file': 'manual_input'}, manual_automation_package_version={'name': '自動化更新包版本', 'version': automation_package_version, 'file': 'manual_input'}, manual_automation_framework_version={'name': '自動化架構版本', 'version': automation_framework_version, 'file': 'manual_input'}, manual_infra_scrypted_version={'name': 'Scrypted 調整版本', 'version': (states('input_text.scrypted_version_manual') if states('input_text.scrypted_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}, manual_infra_unifi_version={'name': 'UniFi 調整版本', 'version': (states('input_text.unifi_version_manual') if states('input_text.unifi_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}, manual_infra_windows_server_version={'name': 'Windows Server 調整版本', 'version': (states('input_text.windows_server_version_manual') if states('input_text.windows_server_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}) }}"
     previous_versions: "{{ state_attr('sensor.ai_version_snapshot_history', 'versions') if state_attr('sensor.ai_version_snapshot_history', 'versions') is mapping else dict() }}"
     previous_os_version: >-
       {% set old_item = previous_versions.get('system_operating_system_version') %}
@@ -56,6 +58,23 @@
       {% endif %}
       {{ ns.lines | join('\n') }}
     has_changes: "{{ changed_lines_text | trim != '' }}"
+    # V4.1.0：分開判斷「主機與網路」和「其他項目」有沒有變動，決定附哪一段說明
+    infra_keys: ["manual_infra_scrypted_version", "manual_infra_unifi_version", "manual_infra_windows_server_version"]
+    infra_note: "{{ states('input_text.infra_update_note') if states('input_text.infra_update_note') not in invalid_texts else '' }}"
+    infra_changed: >-
+      {% set ns = namespace(c=false) %}
+      {% for k in infra_keys %}
+        {% set o = previous_versions.get(k) %}
+        {% if (o.version if o is mapping else 'V0.0') != current_versions[k].version %}{% set ns.c = true %}{% endif %}
+      {% endfor %}
+      {{ ns.c }}
+    other_changed: >-
+      {% set ns = namespace(c=(previous_ha_version != ha_current_version)) %}
+      {% for k, item in current_versions.items() if k not in infra_keys %}
+        {% set o = previous_versions.get(k) %}
+        {% if (o.version if o is mapping else 'V0.0') != item.version %}{% set ns.c = true %}{% endif %}
+      {% endfor %}
+      {{ ns.c }}
   conditions: []
   actions:
     - if:
@@ -65,7 +84,7 @@
         - action: script.notify_dispatch
           data:
             level: general
-            source: "00-2A更新紀錄推播AI (V4.0.0)"
+            source: "00-2A更新紀錄推播AI (V4.1.0)"
             version: "{{ automation_version | default('', true) }}"
             title: 智慧家庭更新紀錄（每日）
             user_id: "{{ line_bot_target_user_id if line_bot_target_user_id not in invalid_texts else 'C26ff4e9d30159ba5264a1676f46f8f86' }}"
@@ -77,10 +96,15 @@
 
               【本次更新】
               {{ changed_lines_text }}
-              {%- if manual_update_note | trim != '' %}
+              {%- if manual_update_note | trim != '' and other_changed %}
 
               【簡要說明】
               {{ manual_update_note }}
+              {%- endif %}
+              {%- if infra_note | trim != '' and infra_changed %}
+
+              【主機與網路】
+              {{ infra_note }}
               {%- endif %}
 
               更新紀錄：{{ release_url }}

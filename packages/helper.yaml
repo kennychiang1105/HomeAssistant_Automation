@@ -1,6 +1,8 @@
 # ──────────────────────────────────────────────
 # Helpers（V4.1.0）
 # ──────────────────────────────────────────────
+# 新增 (2026-12-26，SOP-29)：input_text.windows_server_version_manual／scrypted_version_manual／unifi_version_manual（主機與網路各自的調整版本）、
+#   infra_update_note（主機與網路更新說明）；版本比對感測器與快照基準寫入器一併納入，供 00-2A 推播。
 # 變更 (2026-12-25)：at_home_*（在不在家／AP MAC）在手機追蹤變成 unavailable／unknown 時（UniFi 斷線或重新載入）沿用斷線前的狀態，最多 30 分鐘；
 #   避免 UniFi 斷線幾秒～幾分鐘時全家變「離家」、五樓保全短暫變成警戒中（12-24、12-25）。
 # 變更 (V4.1.5，2026-10-11)：廚房「空氣品質危險」旗標（kitchenmqtt_pm25_homekit_alarm）條件由「PM2.5>35 或 CO2>1000」改為「PM2.5>35 或 CO2>1500 或 TVOC>600 ppb」（CO2 與 06 的重要門檻一致；新增 TVOC）。需 mqtt.reload 生效。
@@ -1090,6 +1092,22 @@ input_text:
     name: 自動化架構版本（手動）
     icon: mdi:sitemap-outline
     max: 60
+  windows_server_version_manual:
+    name: Windows Server 調整版本（手動）
+    icon: mdi:microsoft-windows
+    max: 60
+  unifi_version_manual:
+    name: UniFi 調整版本（手動）
+    icon: mdi:router-wireless
+    max: 60
+  scrypted_version_manual:
+    name: Scrypted 調整版本（手動）
+    icon: mdi:cctv
+    max: 60
+  infra_update_note:
+    name: 主機與網路更新說明（手動）
+    icon: mdi:server-network
+    max: 255
 input_select:
   # LINE Bot 運作模式
   line_bot_mode:
@@ -1198,7 +1216,10 @@ template:
                 system_operating_system_version={'name': 'Operating System版本', 'version': (state_attr('update.home_assistant_operating_system_update', 'installed_version') if state_attr('update.home_assistant_operating_system_update', 'installed_version') not in invalid_texts and state_attr('update.home_assistant_operating_system_update', 'installed_version') is not none else '未知'), 'file': 'system_auto'},
                 manual_homekit_framework_version={'name': 'HomeKit架構版本', 'version': (states('input_text.homekit_framework_version_manual') if states('input_text.homekit_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
                 manual_automation_package_version={'name': '自動化更新包版本', 'version': (states('input_text.automation_package_version_manual') if states('input_text.automation_package_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
-                manual_automation_framework_version={'name': '自動化架構版本', 'version': (states('input_text.automation_framework_version_manual') if states('input_text.automation_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}
+                manual_automation_framework_version={'name': '自動化架構版本', 'version': (states('input_text.automation_framework_version_manual') if states('input_text.automation_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_scrypted_version={'name': 'Scrypted 調整版本', 'version': (states('input_text.scrypted_version_manual') if states('input_text.scrypted_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_unifi_version={'name': 'UniFi 調整版本', 'version': (states('input_text.unifi_version_manual') if states('input_text.unifi_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_windows_server_version={'name': 'Windows Server 調整版本', 'version': (states('input_text.windows_server_version_manual') if states('input_text.windows_server_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}
               ) %}
               {{ ns.versions }}
             versions_json: >-
@@ -1209,7 +1230,10 @@ template:
                 system_operating_system_version={'name': 'Operating System版本', 'version': (state_attr('update.home_assistant_operating_system_update', 'installed_version') if state_attr('update.home_assistant_operating_system_update', 'installed_version') not in invalid_texts and state_attr('update.home_assistant_operating_system_update', 'installed_version') is not none else '未知'), 'file': 'system_auto'},
                 manual_homekit_framework_version={'name': 'HomeKit架構版本', 'version': (states('input_text.homekit_framework_version_manual') if states('input_text.homekit_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
                 manual_automation_package_version={'name': '自動化更新包版本', 'version': (states('input_text.automation_package_version_manual') if states('input_text.automation_package_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
-                manual_automation_framework_version={'name': '自動化架構版本', 'version': (states('input_text.automation_framework_version_manual') if states('input_text.automation_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}
+                manual_automation_framework_version={'name': '自動化架構版本', 'version': (states('input_text.automation_framework_version_manual') if states('input_text.automation_framework_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_scrypted_version={'name': 'Scrypted 調整版本', 'version': (states('input_text.scrypted_version_manual') if states('input_text.scrypted_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_unifi_version={'name': 'UniFi 調整版本', 'version': (states('input_text.unifi_version_manual') if states('input_text.unifi_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+                manual_infra_windows_server_version={'name': 'Windows Server 調整版本', 'version': (states('input_text.windows_server_version_manual') if states('input_text.windows_server_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}
               ) %}
               {{ ns.versions | tojson }}
     - trigger:
@@ -1831,7 +1855,10 @@ automation:
           system_operating_system_version={'name': 'Operating System版本', 'version': os_current_version, 'file': 'system_auto'},
           manual_homekit_framework_version={'name': 'HomeKit架構版本', 'version': homekit_framework_version, 'file': 'manual_input'},
           manual_automation_package_version={'name': '自動化更新包版本', 'version': automation_package_version, 'file': 'manual_input'},
-          manual_automation_framework_version={'name': '自動化架構版本', 'version': automation_framework_version, 'file': 'manual_input'}
+          manual_automation_framework_version={'name': '自動化架構版本', 'version': automation_framework_version, 'file': 'manual_input'},
+          manual_infra_scrypted_version={'name': 'Scrypted 調整版本', 'version': (states('input_text.scrypted_version_manual') if states('input_text.scrypted_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+          manual_infra_unifi_version={'name': 'UniFi 調整版本', 'version': (states('input_text.unifi_version_manual') if states('input_text.unifi_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'},
+          manual_infra_windows_server_version={'name': 'Windows Server 調整版本', 'version': (states('input_text.windows_server_version_manual') if states('input_text.windows_server_version_manual') not in invalid_texts else '未設定'), 'file': 'manual_input'}
         ) %}
         {{ ns.versions }}
       current_versions_count: "{{ current_versions | count }}"

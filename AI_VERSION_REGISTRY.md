@@ -35,7 +35,7 @@
 | File | Alias | id | automation_version |
 |---|---|---|---|
 | `configuration/Automations/00-01系統回應穩定自動化AI.yaml` | `00-01系統回應穩定自動化AI (V4.0.0) / 00-01系統回應穩定自動化AI_小燕網關看門狗 (V4.0.0) / 00-01系統回應穩定自動化AI_UnifiProtect看門狗 (V4.2.2)` | `ai_00_01_system_stability_auto_restart` / `ai_00_01_xiaoyan_gateway_watchdog` / `ai_00_01_unifi_protect_watchdog` | `V4.0.0` / `V4.0.0` / `V4.2.2` |
-| `configuration/Automations/00-2A更新紀錄推播AI.yaml` | `00-2A更新紀錄推播AI (V4.0.0)` | `ai_00_2a_release_note_push` | `V4.0.0` |
+| `configuration/Automations/00-2A更新紀錄推播AI.yaml` | `00-2A更新紀錄推播AI (V4.1.0)` | `ai_00_2a_release_note_push` | `V4.1.0` |
 | `configuration/Automations/00-2BLINE推播AI.yaml` | `00-2BLINE推播AI (V4.0.0)` | `ai_line_bot_quota_guard` | `V4.0.0` |
 | `configuration/Automations/00-2D通知開關初始化AI.yaml` | `00-2D通知開關初始化AI (V4.0.0) / 00-2D氣氛燈開關初始化AI (V4.0.0) / 00-2D情境廣播開關初始化AI (V4.0.0) / 00-2D廣播音量初始化AI (V4.0.0) / 00-2D廣播音量統一AI (V4.0.0) / 00-2D廣播音量測試值AI (V4.0.0)` | `ai_00_2d_notify_ha_switch_init` / `ai_00_2d_mood_alert_switch_init` / `ai_00_2d_scene_announce_init` / `ai_00_2d_announce_volume_init` / `ai_00_2d_announce_volume_unify` / `ai_00_2d_announce_volume_test` | `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` |
 | `configuration/Automations/00-2E通知測試AI.yaml` | `00-2E通知測試AI (V4.0.0)` | `ai_00_2e_notify_test` | `V4.0.0` |
@@ -113,7 +113,7 @@
 | `configuration/Scripts/手動廣播AI.yaml` | `手動廣播AI (V4.1.0)` | `announce_manual` | `V4.1.0` |
 | `configuration/Scripts/手動通知AI.yaml` | `手動通知AI (V4.1.0)` | `notify_manual` | `V4.1.0` |
 | `configuration/Scripts/氣氛燈AI.yaml` | `氣氛燈單區閃爍 (V4.0.0) / 氣氛燈關閉燈具顏色還原 (V4.0.0) / 氣氛燈機台整段變色 (V4.0.0) / 氣氛燈機台熄滅閃爍 (V4.0.0) / 情境氣氛燈AI-機台情境色 (V4.0.0) / 情境與狀況氣氛燈AI (V4.1.5)` | `mood_alert_pulse` / `mood_alert_restore_off` / `mood_alert_ap_hold` / `mood_alert_ap_blink` / `ambient_scene` / `mood_alert` | `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.1.5` |
-| `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.0.1)` | `stage_scene` | `V4.0.1` |
+| `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.0.3)` | `stage_scene` | `V4.0.3` |
 | `configuration/Scripts/燈組動畫AI.yaml` | `燈組動畫AI (V4.1.6)` | `light_group_on` | `V4.1.6` |
 | `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.1) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
 | `configuration/Scripts/緊急模式快照還原AI.yaml` | `緊急模式快照 (V4.1.0) / 緊急模式還原 (V4.1.0) / 車庫鐵門等無人無車再關 (V4.2.3)` | `emergency_snapshot_save` / `emergency_restore` / `garage_close_when_clear` | `V4.1.0` / `V4.1.0` / `V4.2.3` |
@@ -132,6 +132,7 @@
 
 | 版本 | 日期 | 變更描述 |
 |---|---|---|
+| V4.5.10 | 2026-12-26 | 新增 `input_text.windows_server_version_manual`／`scrypted_version_manual`／`unifi_version_manual`（主機與網路各自的調整版本）與 `input_text.infra_update_note`（更新說明），供 00-2A 推播（SOP-29）。 |
 | V4.2.2 | 2026-10-23 | 新增 `packages/v41_garage_away.yaml`：`input_datetime.garage_gate_opened_at`（SOP-20 重啟接續，車庫鐵門開啟時間記錄）。 |
 | V4.2.2 | 2026-10-22 | 新增 `packages/v41_person_main_device.yaml`：`input_select.person_main_device_kenny／iris／jerry／elay`、`input_text.person_main_device_custom_*`、`input_boolean.person_main_device_busy`（內部）、`sensor.person_*_source_device`。 |
 | V4.2.2 | 2026-10-22 | 升級 `packages/v41_outdoor_brief.yaml`：`sensor.leave_outdoor_brief` 整合近 36 小時在地災害告警（颱風、海嘯、豪雨、強風、淹水等）及白話安全提醒，清理失效的 `/browser_mod.js` 引用。 |
@@ -305,13 +306,31 @@
 | `configuration/Scripts/手動廣播AI.yaml` | `手動廣播AI (V4.1.0)` | `announce_manual` | `V4.1.0` |
 | `configuration/Scripts/手動通知AI.yaml` | `手動通知AI (V4.1.0)` | `notify_manual` | `V4.1.0` |
 | `configuration/Scripts/氣氛燈AI.yaml` | `氣氛燈單區閃爍 (V4.0.0) / 氣氛燈關閉燈具顏色還原 (V4.0.0) / 氣氛燈機台整段變色 (V4.0.0) / 氣氛燈機台熄滅閃爍 (V4.0.0) / 情境氣氛燈AI-機台情境色 (V4.0.0) / 情境與狀況氣氛燈AI (V4.1.5)` | `mood_alert_pulse` / `mood_alert_restore_off` / `mood_alert_ap_hold` / `mood_alert_ap_blink` / `ambient_scene` / `mood_alert` | `V4.0.0` / `V4.1.5` |
-| `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.1.6)` | `stage_scene` | `V4.1.6` |
+| `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.0.3)` | `stage_scene` | `V4.0.3` |
 | `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.1) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
 | `configuration/Scripts/緊急模式快照還原AI.yaml` | `緊急模式快照 (V4.1.0) / 緊急模式還原 (V4.1.0)` | `emergency_snapshot_save` / `emergency_restore` | `V4.1.0` |
 | `configuration/Scripts/車庫即時影像AI.yaml` | `車庫即時影像AI (V4.0.0)` | `garage_live` | `V4.0.0` |
 | `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.0) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.0` |
 | `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
+
+## 主機與網路調整版本（Windows Server／Scrypted／UniFi）
+
+> 這裡是**調整版本**（我們改了幾次設定），不是軟體本身的版本。規則見 `PROJECT_RULES.md` SOP-29。
+> 本檔是公開的：只寫改了什麼與效果，不寫 IP、連接埠、網址、防護設定細節、帳號或軟體的確切版本。
+
+| 系統 | 目前版本 | 日期 | 內容 |
+|---|---|---|---|
+| Windows Server | `V1.0.0` | 2026-12-26 | 開始編號。系統更新、網路卡驅動更新（修正大量傳輸時掉封包）、每日備份後自動歸檔。 |
+| Scrypted | `V1.0.0` | 2026-12-26 | 開始編號。主程式、外掛與執行環境更新到最新版；HA 移除載入失敗的 Scrypted 卡片資源。 |
+| UniFi | `V1.0.0` | 2026-12-26 | 開始編號。五樓攝影機夜視改成自動、安全性設定檢查與調整。 |
+
+## 本次調整（V4.5.10 重新發布 - 2026-12-26：主機與網路調整版本、漸進情境略過離線裝置、SOP-29）
+
+- `漸進情境AI` 升級至 `V4.0.3`：開關燈與家電時略過「無法使用」的裝置，電視關機後，晚安情境不再對它送關機指令（PR #235）。
+- `00-2A更新紀錄推播AI` 升級至 `V4.1.0`：每日更新推播（HA 通知與 LINE）納入 Windows Server、Scrypted、UniFi 的調整版本與「主機與網路」說明；只有主機與網路變動時，不重複附上舊的自動化說明。
+- `packages/helper.yaml`：新增上述三個版本欄位與說明欄；版本比對感測器與快照基準寫入器同步納入（感測器部分在下次重啟 HA 後生效，不影響推播）。
+- Windows Server、Scrypted、UniFi 調整版本 `V1.0.0`（內容見「主機與網路調整版本」）。
 
 ## 本次調整（V4.5.10 - 2026-12-25：手機位置誤判修正、離家到家加入二樓門鎖判斷、鐵門提醒廣播、小燕開關人為判斷、SOP-28）
 
