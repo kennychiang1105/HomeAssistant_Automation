@@ -1,0 +1,11 @@
+{
+  "domain": "home_ip_ban_exempt",
+  "name": "Home IP Ban Exempt",
+  "codeowners": ["@kennychiang1105"],
+  "dependencies": ["http", "network"],
+  "documentation": "https://github.com/kennychiang1105/HomeAssistant_Automation",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "1.0.0"
+}

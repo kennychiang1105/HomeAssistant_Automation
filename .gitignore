@@ -27,6 +27,8 @@ scrypted/
 ssl/
 custom_components/*
 !custom_components/spatial_context/
+!custom_components/home_ip_ban_exempt/
+ip_bans.yaml
 
 # ──────── V4.0 補充：不要上傳的內容（公開倉庫）────────
 backup_*/
