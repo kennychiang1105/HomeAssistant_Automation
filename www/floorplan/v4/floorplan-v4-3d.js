@@ -1,4 +1,5 @@
-/* Floorplan V4.2.8 (UI4.5.10) - real 3D view
+/* Floorplan V4.2.8 (UI4.5.11) - real 3D view
+ * UI4.5.11（2026-12-26）：UI 版本與 AI 版本統一為 4.5.11，畫面與功能不變。
  * UI4.5.10（2026-12-25）：UI 版本與 AI 版本統一為 4.5.10，畫面與功能不變。
  * UI4.5.9（2026-12-17）：UI 版本與 AI 版本統一為 4.5.9（3D 左下角、警報視窗、smart-home.yaml、Kiosk）。
  * V4.2.8（2026-12-17，AI 4.5）：側欄「保全狀態」圖示顏色統一：綠＝正常（警戒中、上鎖、關閉）、藍＝打開／解除（未上鎖、鐵門開啟、
@@ -461,7 +462,7 @@ class FloorplanV43D extends HTMLElement {
           <div class="chips">${CATS.map(([k, n]) => `<button data-c="${k}" title="${n}"><ha-icon icon="${CAT_ICONS[k]}"></ha-icon><span class="t">${n}</span></button>`).join("")}</div></div>
         <div class="hint"></div><div class="zones"></div><div class="scn"></div>
         <div class="airbk" hidden></div><div class="airinfo" hidden></div>
-        <div class="ver">UI4.5.10</div>
+        <div class="ver">UI4.5.11</div>
         <div class="msg" style="display:none"></div></div>`;
     this._onTabs();
     this._onTools();
