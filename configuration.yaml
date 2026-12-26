@@ -34,6 +34,12 @@ default_config:
 
 # 空間感知拓撲 (AI 4.0 Model Context Protocol)
 spatial_context:
+
+# 登入失敗太多次會封鎖來源 IP（在 HA 的網路設定），這裡排除家裡的裝置
+home_ip_ban_exempt:
+  wan_ip_entities:
+    - device_tracker.udmse_kenny
+
 # Text to speech
 tts:
   - platform: google_translate

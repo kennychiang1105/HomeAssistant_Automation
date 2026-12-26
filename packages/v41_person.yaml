@@ -2,13 +2,17 @@
 # sensor.kenny_phone_tracker：person.kenny 目前使用中的手機追蹤實體（person 的 source）。
 # sensor.kenny_phone_ap_mac：該手機所在 AP MAC（小寫；沒有則空字串）。供 08-5F／5G／5J 共用（08-5F／5G／5J 已改用）。
 # V4.1.5（2026-10-11）：切換完成，已移除舊判斷 input_text.iphone_tracker_entity_kenny、比對用 binary_sensor.v41_phone_ap_match 與 00-4手機追蹤比對AI。
+# V4.5.10（2026-12-26）：UniFi 斷線（路由器忙碌、更新或重開機）與恢復後 30 秒內讀不到位置時，沿用最後的手機與 AP，
+#   避免恢復連線被當成「剛連上五樓」而誤開頂樓上樓情境。真的離家時（UniFi 正常但沒有 AP）照樣清成空字串。
 template:
   - sensor:
       - name: Kenny 手機追蹤實體
         unique_id: v41_kenny_phone_tracker
         default_entity_id: sensor.kenny_phone_tracker
         icon: mdi:cellphone-marker
-        state: "{{ state_attr('person.kenny', 'source') or '' }}"
+        state: >-
+          {% set last = this.state if this is defined and this and this.state not in ['unknown', 'unavailable'] else '' %}
+          {{ state_attr('person.kenny', 'source') or last }}
       - name: Kenny 手機 AP MAC
         unique_id: v41_kenny_phone_ap_mac
         default_entity_id: sensor.kenny_phone_ap_mac
@@ -16,4 +20,8 @@ template:
         state: >-
           {% set src = state_attr('person.kenny', 'source') %}
           {% set ap = state_attr(src, 'ap_mac') if src else none %}
-          {{ (ap | string | lower) if ap else '' }}
+          {% set last = this.state if this is defined and this and this.state not in ['unknown', 'unavailable'] else '' %}
+          {% set hub = states.device_tracker.udmse_kenny %}
+          {% set outage = not src or states(src) in ['unknown', 'unavailable'] or not hub
+             or hub.state in ['unknown', 'unavailable'] or (now() - hub.last_changed).total_seconds() < 30 %}
+          {{ (ap | string | lower) if ap else (last if outage else '') }}
