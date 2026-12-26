@@ -2753,7 +2753,7 @@ views:
           ha-card { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
       cards:
       - type: heading
-        heading: "平常開著（13）"
+        heading: "平常開著（12）"
         heading_style: title
         icon: mdi:toggle-switch
         card_mod:
@@ -2763,8 +2763,8 @@ views:
       - type: custom:button-card
         template: prows
         variables:
-          items: [["automation.06huan_jing_yi_chang_tong_zhi_ai_v4_1_0", "06環境異常通知AI"], ["automation.07kong_qi_qing_jing_ji_zheng_he_ai_v4_1_0", "07空氣清淨機整合AI"], ["automation.ai_living_room_fan_integrated_control", "21A_客廳電風扇整合控制AI"], ["automation.ai_living_room_fan_anomaly_alert", "21B_客廳電風扇異常告警AI"], ["automation.21bxia_ji_mo_shi_zi_dong_pan_duan_ai_v4_1_5", "21B夏季模式自動判斷AI"], ["automation.ai_topfloor_fan_automation", "22頂樓電風扇自動化AI"], ["input_boolean.summer_mode", "夏季模式", "on"], ["input_boolean.summer_auto_enable", "夏季模式自動判斷", "on"], ["input_boolean.living_room_fan_auto_speed_mode", "客廳風扇_自動風速模式", "on"], ["input_boolean.air_door_pause_enable", "空氣清淨機｜二樓大門開著不自動運轉", "on"], ["input_boolean.garage_stair_ai_control_enable", "車庫樓梯口人流記錄｜模型判到上樓提早關燈", "on"], ["input_boolean.garage_stair_ai_enable", "車庫樓梯口人流記錄｜總開關", "on"], ["input_boolean.top_floor_fan_auto_mode", "頂樓電風扇_自動模式", "on"]]
-        triggers_update: ["automation.06huan_jing_yi_chang_tong_zhi_ai_v4_1_0", "automation.07kong_qi_qing_jing_ji_zheng_he_ai_v4_1_0", "automation.ai_living_room_fan_integrated_control", "automation.ai_living_room_fan_anomaly_alert", "automation.21bxia_ji_mo_shi_zi_dong_pan_duan_ai_v4_1_5", "automation.ai_topfloor_fan_automation", "input_boolean.summer_mode", "input_boolean.summer_auto_enable", "input_boolean.living_room_fan_auto_speed_mode", "input_boolean.air_door_pause_enable", "input_boolean.garage_stair_ai_control_enable", "input_boolean.garage_stair_ai_enable", "input_boolean.top_floor_fan_auto_mode"]
+          items: [["automation.06huan_jing_yi_chang_tong_zhi_ai_v4_1_0", "06環境異常通知AI"], ["automation.07kong_qi_qing_jing_ji_zheng_he_ai_v4_1_0", "07空氣清淨機整合AI"], ["automation.ai_living_room_fan_integrated_control", "21A_客廳電風扇整合控制AI"], ["automation.ai_living_room_fan_anomaly_alert", "21B_客廳電風扇異常告警AI"], ["automation.21bxia_ji_mo_shi_zi_dong_pan_duan_ai_v4_1_5", "21B夏季模式自動判斷AI"], ["automation.ai_topfloor_fan_automation", "22頂樓電風扇自動化AI"], ["input_boolean.summer_auto_enable", "夏季模式自動判斷", "on"], ["input_boolean.living_room_fan_auto_speed_mode", "客廳風扇_自動風速模式", "on"], ["input_boolean.air_door_pause_enable", "空氣清淨機｜二樓大門開著不自動運轉", "on"], ["input_boolean.garage_stair_ai_control_enable", "車庫樓梯口人流記錄｜模型判到上樓提早關燈", "on"], ["input_boolean.garage_stair_ai_enable", "車庫樓梯口人流記錄｜總開關", "on"], ["input_boolean.top_floor_fan_auto_mode", "頂樓電風扇_自動模式", "on"]]
+        triggers_update: ["automation.06huan_jing_yi_chang_tong_zhi_ai_v4_1_0", "automation.07kong_qi_qing_jing_ji_zheng_he_ai_v4_1_0", "automation.ai_living_room_fan_integrated_control", "automation.ai_living_room_fan_anomaly_alert", "automation.21bxia_ji_mo_shi_zi_dong_pan_duan_ai_v4_1_5", "automation.ai_topfloor_fan_automation", "input_boolean.summer_auto_enable", "input_boolean.living_room_fan_auto_speed_mode", "input_boolean.air_door_pause_enable", "input_boolean.garage_stair_ai_control_enable", "input_boolean.garage_stair_ai_enable", "input_boolean.top_floor_fan_auto_mode"]
     - type: vertical-stack
       card_mod:
         style: |
@@ -2772,7 +2772,7 @@ views:
           ha-card { background: transparent !important; border-radius: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
       cards:
       - type: heading
-        heading: "平常關著（5）"
+        heading: "平常關著（6）"
         heading_style: title
         icon: mdi:toggle-switch-off-outline
         card_mod:
@@ -2782,8 +2782,8 @@ views:
       - type: custom:button-card
         template: prows
         variables:
-          items: [["input_boolean.env_alert_co_dry_run", "CO 緊急模式乾跑（只通知不觸發）", "off"], ["input_boolean.living_room_fan_debug_notify", "客廳風扇_通知Debug模式", "off"], ["input_boolean.living_room_fan_prevent_off_mode", "客廳風扇_防關閉模式", "off"], ["input_boolean.env_alert_mute", "環境異常通知暫停（不含緊急）", "off"], ["input_boolean.ding_lou_fan_debug_notify", "頂樓風扇_通知Debug模式", "off"]]
-        triggers_update: ["input_boolean.env_alert_co_dry_run", "input_boolean.living_room_fan_debug_notify", "input_boolean.living_room_fan_prevent_off_mode", "input_boolean.env_alert_mute", "input_boolean.ding_lou_fan_debug_notify"]
+          items: [["input_boolean.env_alert_co_dry_run", "CO 緊急模式乾跑（只通知不觸發）", "off"], ["input_boolean.summer_mode", "夏季模式", "off"], ["input_boolean.living_room_fan_debug_notify", "客廳風扇_通知Debug模式", "off"], ["input_boolean.living_room_fan_prevent_off_mode", "客廳風扇_防關閉模式", "off"], ["input_boolean.env_alert_mute", "環境異常通知暫停（不含緊急）", "off"], ["input_boolean.ding_lou_fan_debug_notify", "頂樓風扇_通知Debug模式", "off"]]
+        triggers_update: ["input_boolean.env_alert_co_dry_run", "input_boolean.summer_mode", "input_boolean.living_room_fan_debug_notify", "input_boolean.living_room_fan_prevent_off_mode", "input_boolean.env_alert_mute", "input_boolean.ding_lou_fan_debug_notify"]
     - type: vertical-stack
       card_mod:
         style: |
@@ -3371,6 +3371,14 @@ views:
             name: "00-2A手動更新說明"
           - entity: input_text.homekit_framework_version_manual
             name: "HomeKit架構版本（手動）"
+          - entity: input_text.scrypted_version_manual
+            name: "Scrypted 調整版本（手動）"
+          - entity: input_text.unifi_version_manual
+            name: "UniFi 調整版本（手動）"
+          - entity: input_text.windows_server_version_manual
+            name: "Windows Server 調整版本（手動）"
+          - entity: input_text.infra_update_note
+            name: "主機與網路更新說明（手動）"
           - entity: input_text.automation_package_version_manual
             name: "自動化更新包版本（手動）"
           - entity: input_text.automation_framework_version_manual
