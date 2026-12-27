@@ -1,5 +1,6 @@
 # ─────────────────────────────────────────────────────────────
-# 地震預警截圖與震央詳情 (V4.2.3，SOP-24)
+# 地震預警截圖與震央詳情 (V4.2.5，SOP-24)
+# - V4.2.5（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # 更新紀錄（統一格式）：
 # - V4.2.4（2026-12-02）：eew_line_min_level 預設 3→2：12-02 20:03 預估 2 級的地震，LINE 只收到預警卡、沒有截圖卡（門檻 3 級擋掉）；輕微有感的地震也要附截圖。
 # - V4.2.3：多來源去重（SOP-24）：地牛、TREM、氣象署 PWS 等任何來源都呼叫 script.eq99（帶 source 欄位），eq99 一開頭用
@@ -63,10 +64,10 @@ input_text:
     icon: mdi:information-outline
 shell_command:
   trem_eew_start: 'sh -c "nohup python3 /config/scripts/trem_eew.py > /dev/null 2>&1 &"'
-  cwa_quake: 'python3 /config/scripts/cwa_quake.py "{{ t }}" "{{ win }}" /config/www/snap https://family.kteam.tw:8126/local/snap/'
+  cwa_quake: 'python3 /config/scripts/cwa_quake.py "{{ t }}" "{{ win }}" /config/www/snap https://homeassistant.kteam.tw/local/snap/'
 script:
   eew_screenshot_ready:
-    alias: 地牛截圖通知AI (V4.2.3)
+    alias: 地牛截圖通知AI (V4.2.5)
     description: 地牛截圖存好後呼叫（file＝/config/www/snap 內 snap_eew_ 開頭的檔名）；地震預警 3 分鐘內才附圖通知。
     mode: queued
     max: 3
@@ -99,7 +100,7 @@ script:
           source: "地牛截圖通知AI (V4.2.3)"
           version: "V4.2.3"
           title: 地震預警畫面
-          image: "https://family.kteam.tw:8126/local/snap/{{ fname }}"
+          image: "https://homeassistant.kteam.tw/local/snap/{{ fname }}"
           image_ratio: "1008:684"
           message: |-
             {% if is_test %}【測試】{% endif %}預估地震{{ lv_label }}級，{{ sec }}秒後到達。

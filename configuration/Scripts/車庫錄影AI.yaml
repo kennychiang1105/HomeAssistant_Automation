@@ -1,5 +1,6 @@
 # ────────────────────────────────────────────────────────
-# 車庫錄影AI (V4.0.0)
+# 車庫錄影AI (V4.0.1)
+# - V4.0.1（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
 # - V4.0.0：錄影後轉檔為 1280 寬 H.264（攝影機原始為 4K H.265，LINE 難以播放），並限制長度。
@@ -9,7 +10,7 @@
 #           （LINE 無法直接播放 RTSP/HLS，必須是 https 的 mp4）。回傳：response_variable.url
 # ────────────────────────────────────────────────────────
 garage_video:
-  alias: 車庫錄影AI (V4.0.0)
+  alias: 車庫錄影AI (V4.0.1)
   description: 錄製車庫攝影機短片並回傳 mp4 網址
   mode: parallel
   max: 3
@@ -48,7 +49,7 @@ garage_video:
       continue_on_error: true
     - variables:
         vid_result:
-          url: "https://family.kteam.tw:8126/local/snap/{{ fname }}"
+          url: "https://homeassistant.kteam.tw/local/snap/{{ fname }}"
     - stop: "錄影完成"
       response_variable: vid_result
 

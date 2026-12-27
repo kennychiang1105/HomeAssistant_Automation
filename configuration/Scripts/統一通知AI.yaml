@@ -1,5 +1,6 @@
 # ────────────────────────────────────────────────────────
-# 統一通知與廣播AI (V4.1.6)
+# 統一通知與廣播AI (V4.1.7)
+# - V4.1.7（2026-12-27）：LINE 圖示、截圖、連結與智慧家庭網頁按鈕改用新的外網網址，流程不變。
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
 # - V4.3.7（2026-12-05）：announce 新增「維修廣播關閉功能」（input_boolean.maintenance_broadcast_mute）：開啟時所有廣播（含緊急、地震、保全、手動廣播）一律不播，
@@ -48,7 +49,7 @@
 #           LINE 依既有 notify_line_*_enable 控管（SOP-2）；LINE 一律經 script.send_line_to_user（SOP-10）。
 # ────────────────────────────────────────────────────────
 notify_dispatch:
-  alias: 統一通知AI (V4.0.1)
+  alias: 統一通知AI (V4.0.2)
   description: 依等級發送 HA 通知與 LINE（資訊級僅 HA），可選擇同時廣播
   mode: parallel
   max: 10
@@ -137,7 +138,7 @@ notify_dispatch:
     icon_auto: >-
       {% set sig = title_c ~ ' ' ~ src ~ ' ' ~ head_line %}
       {% if sig | regex_search('門鈴') %}doorbell{% elif sig | regex_search('車牌|Tesla|充電') %}car{% elif sig | regex_search('鐵門|車庫') %}gate{% elif sig | regex_search('門鎖') %}lock{% elif sig | regex_search('電量|電池|耗材') %}battery{% elif sig | regex_search('地震|災害|疏散|海嘯') %}quake{% elif sig | regex_search('天氣|豪雨|颱風|大雨') %}weather{% elif sig | regex_search('保全|警報|入侵') %}shield{% elif sig | regex_search('離家|到家|早安|晚安|情境') %}home{% elif sig | regex_search('風扇') %}fan{% elif sig | regex_search('空氣|PM') %}air{% elif sig | regex_search('網關|網路|Wi-Fi|斷線|離線') %}network{% elif sig | regex_search('更新|版本') %}update{% elif sig | regex_search('Bot|LINE|額度') %}chat{% elif lv == 'info' or lv == 'general' %}info{% else %}alarm{% endif %}
-    icon_final: "{{ icon if (icon is defined and icon) else ('https://family.kteam.tw:8126/local/icons/' ~ icon_auto | trim ~ '.png?v=2') }}"
+    icon_final: "{{ icon if (icon is defined and icon) else ('https://homeassistant.kteam.tw/local/icons/' ~ icon_auto | trim ~ '.png?v=2') }}"
     hero_extra: "{{ {'hero': {'type': 'image', 'url': image, 'size': 'full', 'aspectRatio': (image_ratio if (image_ratio is defined and image_ratio) else '16:9'), 'aspectMode': ('fit' if (image_ratio is defined and image_ratio) else 'cover'), 'action': {'type': 'uri', 'label': '放大', 'uri': image}}} if (image is defined and image) else {} }}"
     url: "{{ message | regex_findall('https?://[A-Za-z0-9._~:/?@&=%+-]+') | last | default('', true) }}"
     detail_line: >-
@@ -156,9 +157,11 @@ notify_dispatch:
     line_on: "{{ not maint_skip and lv != 'info' and (line | default(true)) and line_switch != '' and (force_send | default(false) or is_state(line_switch, 'on')) }}"
     # 保全／鐵門／家電未關類提醒：自動帶「家庭控制」連結（呼叫端自己給 link_url 時以呼叫端為準）。外網需登入，內網依 HA 登入設定。
     lk_auto: "{{ (title_c ~ ' ' ~ head_line) | regex_search('保全|鐵門|未關|忘記關|沒關|家電') and not (link_url is defined and link_url) }}"
-    lk_url: "{{ link_url if (link_url is defined and link_url) else ('https://family.kteam.tw:8130/' if lk_auto else '') }}"
+    lk_url: "{{ link_url if (link_url is defined and link_url) else ('https://home.kteam.tw/' if lk_auto else '') }}"
     lk_label: "{{ link_label if (link_label is defined and link_label) else ('開啟家庭控制' if lk_auto else '') }}"
-    lk_note: "{{ link_note if (link_note is defined and link_note) else ('帳號:kiosk　密碼:KIOSK1105@\nPIN:477924　(僅外網需要)' if lk_auto else '') }}"
+    # 帳密與 PIN 放在 secrets.yaml（不進 GitHub），LINE 顯示不變
+    kiosk_login_note: !secret kiosk_login_note
+    lk_note: "{{ link_note if (link_note is defined and link_note) else (kiosk_login_note if lk_auto else '') }}"
   sequence:
     - if: "{{ maint_skip }}"
       then:
@@ -184,7 +187,7 @@ notify_dispatch:
           data:
             user_id: "{{ user_id if user_id is defined and user_id else states('sensor.line_bot_target_user_id') }}"
             payload: >-
-              {% from 'notify_body.jinja' import flex_rows, special_body %}{% set sp = special_body(title_c, src, body_lines, lv, 'https://family.kteam.tw:8126/local/icons/b2/') | trim %}{{ [{
+              {% from 'notify_body.jinja' import flex_rows, special_body %}{% set sp = special_body(title_c, src, body_lines, lv, 'https://homeassistant.kteam.tw/local/icons/b2/') | trim %}{{ [{
                 "type": "flex",
                 "altText": (meta.mark ~ ' ' ~ meta.name ~ ' ｜ ' ~ title_c ~ ' ' ~ head_line)[:380],
                 "contents": dict({
@@ -200,7 +203,7 @@ notify_dispatch:
                     "type": "box", "layout": "vertical", "spacing": "sm", "paddingAll": "14px", "paddingTop": "20px",
                     "contents": (((sp | from_json([]))[:1] + [{"type": "separator", "margin": "lg", "color": "#E5E7EB"}] + (sp | from_json([]))[1:]) if sp != '' else ([
                       {"type": "text", "text": title_c, "weight": "bold", "size": "md", "wrap": true, "lineSpacing": "4px"}, {"type": "separator", "margin": "lg", "color": "#E5E7EB"}
-                    ] + ([{"type": "image", "url": image2, "size": "full", "aspectRatio": (image2_ratio if (image2_ratio is defined and image2_ratio) else "16:9"), "aspectMode": ("fit" if (image2_ratio is defined and image2_ratio) else "cover"), "margin": "md", "action": {"type": "uri", "label": "放大", "uri": image2}}] if (image2 is defined and image2) else []) + (flex_rows(body_lines, 'https://family.kteam.tw:8126/local/icons/b/') | from_json([]))))},
+                    ] + ([{"type": "image", "url": image2, "size": "full", "aspectRatio": (image2_ratio if (image2_ratio is defined and image2_ratio) else "16:9"), "aspectMode": ("fit" if (image2_ratio is defined and image2_ratio) else "cover"), "margin": "md", "action": {"type": "uri", "label": "放大", "uri": image2}}] if (image2 is defined and image2) else []) + (flex_rows(body_lines, 'https://homeassistant.kteam.tw/local/icons/b/') | from_json([]))))},
                   "footer": {
                     "type": "box", "layout": "vertical", "paddingAll": "12px", "backgroundColor": "#F5F6F8",
                     "contents": ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "開啟連結", "uri": url}}] if url else []) + ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": (lk_label if lk_label else "開啟連結"), "uri": lk_url}}] if lk_url else []) + ([{"type": "text", "text": lk_note, "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center", "margin": "sm", "lineSpacing": "3px"}] if (lk_url and lk_note) else []) + ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": (link2_label if (link2_label is defined and link2_label) else "開啟連結"), "uri": link2_url}}] if (link2_url is defined and link2_url) else []) + ([{"type": "text", "text": link2_note, "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center"}] if (link2_url is defined and link2_url and link2_note is defined and link2_note) else []) + (([{"type": "separator", "margin": "lg", "color": "#E5E7EB"}] if (url or lk_url or (link2_url is defined and link2_url)) else []) + [{"type": "text", "text": src ~ ' ・ ' ~ stamp, "size": "xxs", "color": "#9CA3AF", "wrap": true, "margin": ("md" if (url or lk_url or (link2_url is defined and link2_url)) else "sm")}])}
