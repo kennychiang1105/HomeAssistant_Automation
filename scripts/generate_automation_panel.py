@@ -1141,7 +1141,8 @@ def overview_sections(autos, stale):
                 ("input_boolean.aqara_li_jia", "Aqara 離家"),
                 ("input_boolean.aqara_wan_an", "Aqara 晚安"),
                 ("switch.can_ting_homepodcha_zuo", "客廳 HomePod 插座"),
-                ("switch.ding_lou_homepodcha_zuo", "頂樓 HomePod 插座")]
+                ("switch.ding_lou_homepodcha_zuo", "頂樓 HomePod 插座"),
+                ("switch.unifi_network_xbox", "Xbox 遊戲連線（要玩時才開）")]
     top = [("input_boolean.topfloor_motion_pause", "頂樓感應暫停"), ("input_boolean.sleep_silent_active", "頂樓深夜熟睡手動鎖"),
            ("input_boolean.wu_lou_bao_quan_enable", "五樓保全｜總開關"),
            ("input_boolean.wu_lou_bao_quan_xi_tong_kai_guan", "五樓保全系統手動開啟"),
