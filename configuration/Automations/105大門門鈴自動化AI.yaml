@@ -3,7 +3,8 @@
 # - V4.0.0：外網網址改用 family.kteam.tw（截圖/圖示/轉址頁）。
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # ==============================================================================
-# 105大門門鈴自動化AI (V4.0.0)
+# 105大門門鈴自動化AI (V4.0.1)
+# - V4.0.1（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # ==============================================================================
 # 相容版本：Helpers V3.21.1 (門鈴 helper 與 LINE 通知開關)
 #
@@ -24,7 +25,7 @@
 # ==============================================================================
 
 - id: ai_105_front_door_doorbell_notify
-  alias: 105大門門鈴自動化AI (V4.0.0)
+  alias: 105大門門鈴自動化AI (V4.0.1)
   description: 大門門鈴按壓偵測、HomePod 語音廣播（含音量恢復）與 LINE 推播通知 (含 SOP-10/SOP-11 規範)
   mode: restart
   max_exceeded: silent
@@ -76,12 +77,12 @@
                 source: "105大門門鈴自動化AI (V4.0.0)"
                 version: "{{ automation_version | default('', true) }}"
                 title: 大門門鈴
-                icon: "https://family.kteam.tw:8126/local/icons/doorbell.png?v=2"
+                icon: "https://homeassistant.kteam.tw/local/icons/doorbell.png?v=2"
                 image: "{{ snap.url if snap is defined and snap is mapping and snap.url is defined else '' }}"
                 link_url: "http://192.168.68.97:8125/local/live.html?t={{ live_token }}&openExternalBrowser=1"
                 link_label: 開啟攝影機即時影像
                 link_note: 僅限連接家裡 Wi-Fi 時可開啟
-                link2_url: "https://family.kteam.tw:8126/local/home.html?openExternalBrowser=1"
+                link2_url: "https://homeassistant.kteam.tw/local/home.html?openExternalBrowser=1"
                 link2_label: 在「家庭」App 查看攝影機
                 link2_note: 外出（外網）也可使用
                 line: "{{ line_doorbell_enabled | bool(true) and (line_bot_target_user_id | string | length > 5) }}"

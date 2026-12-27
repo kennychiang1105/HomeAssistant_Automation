@@ -89,11 +89,11 @@
 | `configuration/Automations/100C_GoogleHome情境虛擬按鈕橋接AI.yaml` | `100C GoogleHome情境虛擬按鈕橋接AI (V4.2.2)` | `ai_100c_googlehome_scene_virtual_button_bridge` | `V4.2.2` |
 | `configuration/Automations/104-1車庫鐵門感應燈AI.yaml` | `104-1車庫鐵門感應燈AI (V4.2.0) / 104-1B車庫燈手動關閉冷卻AI (V4.2.0) / 104-1C全員離家關閉車庫燈AI (V4.2.0)` | `ai_104_1_garage_gate_motion_light` / `ai_104_1b_garage_manual_off_cooldown` / `ai_104_1c_garage_all_away_off` | `V4.2.0` / `V4.2.0` / `V4.2.0` |
 | `configuration/Automations/104-2車輛動態辨識系統AI.yaml` | `104-2車輛動態辨識系統AI (V4.4.3)` | `ai_lpr_recognition` | `V4.4.3` |
-| `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.4)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.5)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
-| `configuration/Automations/104-4車庫回家通知系統AI.yaml` | `104-4車庫回家通知系統AI (V4.3.0)` | `ai_104_4_garage_arrival_notice` | `V4.3.0` |
+| `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.6)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.5)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
+| `configuration/Automations/104-4車庫回家通知系統AI.yaml` | `104-4車庫回家通知系統AI (V4.3.1)` | `ai_104_4_garage_arrival_notice` | `V4.3.1` |
 | `configuration/Automations/104-5車輛準備出門偵測AI.yaml` | `104-5車輛準備出門偵測AI (V4.5.2) / 104-5B車輛準備出門旗標復歸AI (V4.3.0-beta 1) / 104-5C車庫車輛樣板學習AI (V4.3.0-beta 1) / 104-5D車輛由後位移到前位提早開門AI (V4.4.4)` | `ai_104_5_garage_depart_watch` / `ai_104_5b_garage_depart_candidate_reset` / `ai_104_5c_garage_learn` / `ai_104_5d_garage_early_open_on_move` | `V4.5.2` / `V4.3.0-beta 1` / `V4.3.0-beta 1` / `V4.4.4` |
 | `configuration/Automations/104-7車庫攝影機跨線記錄AI.yaml` | `104-7車庫攝影機跨線記錄AI (V1.0.0)` | `ai_104_7_garage_line_cross_log` | `V1.0.0` |
-| `configuration/Automations/105大門門鈴自動化AI.yaml` | `105大門門鈴自動化AI (V4.0.0)` | `ai_105_front_door_doorbell_notify` | `V4.0.0` |
+| `configuration/Automations/105大門門鈴自動化AI.yaml` | `105大門門鈴自動化AI (V4.0.1)` | `ai_105_front_door_doorbell_notify` | `V4.0.1` |
 | `configuration/Automations/106C_解除網關警報整合AI.yaml` | `106C_解除網關警報整合AI (V4.2.1)` | `ai_106c_gateway_alarm_disarm_integration` | `V4.2.1` |
 | `configuration/Automations/106D網關切換同步Aqara開關AI.yaml` | `106D網關切換同步Aqara開關AI (V4.2.2)` | `ai_106d_gateway_to_aqara_switch` | `V4.2.2` |
 | `configuration/Automations/106網關系統AI.yaml` | `106網關系統AI (V4.1.6)` | `ai_gateway_anomaly_guard` | `V4.1.6` |
@@ -106,7 +106,7 @@
 | `configuration/Automations/800-15車庫主燈按鈕防小燈AI.yaml` | `800-開關系列-15 車庫主燈按鈕-單擊切換（5 秒防小燈）AI (V4.1.1)` | `ai_800_15_garage_main_button_small_light_guard` | `V4.1.1` |
 | `configuration/Automations/TREM預警客戶端看門狗AI.yaml` | `TREM 預警客戶端看門狗AI (V4.3.0)` | `ai_trem_eew_watchdog` | `V4.3.0` |
 | `configuration/Automations/地牛add-on預警接收AI.yaml` | `地牛 add-on 預警接收AI (V4.2.3)` | `ai_oxwu_addon_receiver` | `V4.2.3` |
-| `configuration/Scripts/入侵警報AI.yaml` | `入侵偵測記錄訊號AI (V4.2.2) / 入侵警報AI (V4.2.2)` | `intrusion_record_signal` / `intrusion_alert` | `V4.2.2` / `V4.2.2` |
+| `configuration/Scripts/入侵警報AI.yaml` | `入侵偵測記錄訊號AI (V4.2.2) / 入侵警報AI (V4.2.3)` | `intrusion_record_signal` / `intrusion_alert` | `V4.2.2` / `V4.2.3` |
 | `configuration/Scripts/地震預警系統遠端AI.yaml` | `地震預警系統(遠端)AI (V4.2.0)` | `eq99` | `V4.2.0` |
 | `configuration/Scripts/廣播音效試聽AI.yaml` | `廣播音效試聽 (V4.2.3)` | `announce_sound_demo` | `V4.2.3` |
 | `configuration/Scripts/情境檢查AI.yaml` | `情境檢查AI (V4.1.6) / 情境執行廣播AI (V4.0.0) / 離家樓梯燈延遲關閉 (V4.0.0)` | `scene_verify` / `scene_announce` / `stairs_delayed_off` | `V4.1.6` / `V4.0.0` / `V4.0.0` |
@@ -115,11 +115,11 @@
 | `configuration/Scripts/氣氛燈AI.yaml` | `氣氛燈單區閃爍 (V4.0.0) / 氣氛燈關閉燈具顏色還原 (V4.0.0) / 氣氛燈機台整段變色 (V4.0.0) / 氣氛燈機台熄滅閃爍 (V4.0.0) / 情境氣氛燈AI-機台情境色 (V4.0.0) / 情境與狀況氣氛燈AI (V4.1.5)` | `mood_alert_pulse` / `mood_alert_restore_off` / `mood_alert_ap_hold` / `mood_alert_ap_blink` / `ambient_scene` / `mood_alert` | `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.1.5` |
 | `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.0.3)` | `stage_scene` | `V4.0.3` |
 | `configuration/Scripts/燈組動畫AI.yaml` | `燈組動畫AI (V4.1.6)` | `light_group_on` | `V4.1.6` |
-| `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.1) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
+| `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.2) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
 | `configuration/Scripts/緊急模式快照還原AI.yaml` | `緊急模式快照 (V4.1.0) / 緊急模式還原 (V4.1.0) / 車庫鐵門等無人無車再關 (V4.2.3)` | `emergency_snapshot_save` / `emergency_restore` / `garage_close_when_clear` | `V4.1.0` / `V4.1.0` / `V4.2.3` |
 | `configuration/Scripts/車庫即時影像AI.yaml` | `車庫即時影像AI (V4.0.0)` | `garage_live` | `V4.0.0` |
-| `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.0) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.0` / `V4.0.0` |
-| `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` / `V4.0.0` |
+| `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.1) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.1` / `V4.0.0` |
+| `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.1) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.1` / `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` / `V4.0.0` |
 
 ## 維護約定
@@ -310,11 +310,11 @@
 | `configuration/Scripts/手動通知AI.yaml` | `手動通知AI (V4.1.0)` | `notify_manual` | `V4.1.0` |
 | `configuration/Scripts/氣氛燈AI.yaml` | `氣氛燈單區閃爍 (V4.0.0) / 氣氛燈關閉燈具顏色還原 (V4.0.0) / 氣氛燈機台整段變色 (V4.0.0) / 氣氛燈機台熄滅閃爍 (V4.0.0) / 情境氣氛燈AI-機台情境色 (V4.0.0) / 情境與狀況氣氛燈AI (V4.1.5)` | `mood_alert_pulse` / `mood_alert_restore_off` / `mood_alert_ap_hold` / `mood_alert_ap_blink` / `ambient_scene` / `mood_alert` | `V4.0.0` / `V4.1.5` |
 | `configuration/Scripts/漸進情境AI.yaml` | `漸進情境AI (V4.0.3)` | `stage_scene` | `V4.0.3` |
-| `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.1) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
+| `configuration/Scripts/統一通知AI.yaml` | `統一通知AI (V4.0.2) / 統一廣播AI (V4.3.6) / 廣播音量保險 (V4.0.0)` | `notify_dispatch` / `announce` / `announce_volume_guard` | `V4.0.1` / `V4.3.6` / `V4.0.0` |
 | `configuration/Scripts/緊急模式快照還原AI.yaml` | `緊急模式快照 (V4.1.0) / 緊急模式還原 (V4.1.0)` | `emergency_snapshot_save` / `emergency_restore` | `V4.1.0` |
 | `configuration/Scripts/車庫即時影像AI.yaml` | `車庫即時影像AI (V4.0.0)` | `garage_live` | `V4.0.0` |
-| `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.0) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.0` |
-| `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.0) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.0` |
+| `configuration/Scripts/車庫快照AI.yaml` | `車庫快照AI (V4.0.1) / 車庫快照（條件式）AI (V4.0.0)` | `garage_snapshot` / `garage_snapshot_if` | `V4.0.1` / `V4.0.0` |
+| `configuration/Scripts/車庫錄影AI.yaml` | `車庫錄影AI (V4.0.1) / 車庫短片LINE發送AI (V4.0.0)` | `garage_video` / `garage_video_line` | `V4.0.1` / `V4.0.0` |
 | `configuration/Scripts/頂樓感應AI.yaml` | `頂樓動線事件發布 (V4.1.0) / 頂樓樓梯燈感應關燈（單盞） (V4.0.0) / 頂樓坎燈感應關燈 (V4.0.0) / 頂樓樓梯燈套用平常亮度 (V4.0.0) / 頂樓樓梯燈實體按鈕切換 (V4.0.0)` | `topfloor_publish_path` / `topfloor_stairs_off_one` / `topfloor_kandeng_off_if_auto` / `topfloor_stairs_apply_day` / `topfloor_stairs_button_toggle` | `V4.1.0` / `V4.0.0` |
 
 ## 主機與網路調整版本（Windows Server／Scrypted／UniFi）
@@ -324,9 +324,11 @@
 
 | 系統 | 目前版本 | 日期 | 內容 |
 |---|---|---|---|
-| Windows Server | `V1.0.0` | 2026-12-26 | 開始編號。系統更新、網路卡驅動更新（修正大量傳輸時掉封包）、每日備份後自動歸檔。 |
+| Windows Server | `V1.0.1` | 2026-12-27 | 新增外網安全連線服務，外出使用智慧家庭多一條備援路徑；原有連線方式不變。 |
+| Windows Server（前版） | `V1.0.0` | 2026-12-26 | 開始編號。系統更新、網路卡驅動更新（修正大量傳輸時掉封包）、每日備份後自動歸檔。 |
 | Scrypted | `V1.0.0` | 2026-12-26 | 開始編號。主程式、外掛與執行環境更新到最新版；HA 移除載入失敗的 Scrypted 卡片資源。 |
-| UniFi | `V1.0.4` | 2026-12-26 | 五樓 AP 5 GHz 無線頻道與頻寬優化（解決遊戲主機無法連上 5 GHz 並降低重傳率），同步調整遊戲主機連線規則對應。 |
+| UniFi | `V1.0.5` | 2026-12-27 | 訪客 Wi-Fi 登入頁修正，改用專用網址，並收緊訪客登入前可連線的範圍；精簡對外服務入口。 |
+| UniFi（前版） | `V1.0.4` | 2026-12-26 | 五樓 AP 5 GHz 無線頻道與頻寬優化（解決遊戲主機無法連上 5 GHz 並降低重傳率），同步調整遊戲主機連線規則對應。 |
 | UniFi（前版） | `V1.0.3` | 2026-12-26 | 防火牆與連線規則優化（關閉未使用的遠端存取與失效規則、精簡對外服務協定與閘道模組，強化入站防護）。 |
 | UniFi（前版） | `V1.0.2` | 2026-12-26 | 動態網址改用路由器內建的 Cloudflare 更新功能，家裡外網 IP 變動時由路由器自動更新。 |
 | UniFi（前版） | `V1.0.0` | 2026-12-26 | 開始編號。五樓攝影機夜視改成自動、安全性設定檢查與調整。 |
@@ -341,6 +343,7 @@
 - `packages/v41_person.yaml`：路由器斷線或忙碌時，手機追蹤實體與所在 AP 沿用最後的值（恢復後再保留 30 秒），避免恢復連線被 `08-5F` 當成剛上樓而誤開頂樓情境。
 - `configuration.yaml` 升級至 `V4.0.1`：Google Home 改用新的專案，裝置清單與設定不變；金鑰檔加入 `.gitignore`。
 - `configuration.yaml` 升級至 `V4.0.2`：攝影機不再由 HA 開放給 Google Home（改由 Scrypted 接入），避免重複。
+- LINE 圖示、截圖、連結與智慧家庭網頁按鈕改用新的外網網址（2026-12-27）：`統一通知AI` V4.0.2、`入侵警報AI` V4.2.3、`車庫快照AI`／`車庫錄影AI` V4.0.1、`104-3` V4.3.6、`104-4` V4.3.1、`105` V4.0.1、LINE Bot 套件 V4.0.1、地震截圖套件 V4.2.5、`notify_body.jinja` V4.1.7、`00-2G` V4.0.1，流程不變；警報音檔維持走家裡區網，斷網時仍可播放。
 - `05B緊急模式通知AI` 升級至 `V4.2.4`、`08-6離家保全系統AI` 升級至 `V4.0.2`：警報音檔網址由 NAS 舊網址改為目前使用的網域，流程不變。
 - `configuration.yaml` 升級至 `V4.0.3`：舊設定註解同步更新，不影響功能。（2026-12-27 重新發布時納入）
 - UI 版本統一為 UI4.5.11：3D 左下角版本字樣、`alert-popup.js`、`smart-home.yaml`、Kiosk（`panel_page.html`、3D 與警報視窗），畫面與功能不變。HA 與 NAS kiosk 同步。
@@ -513,7 +516,7 @@
 - **燈號通知地區清單有括號時，竹南／苗栗／新竹被漏掉**：2026-10-22 23:10 的颱風風力橙色燈號，地區清單含「臺東縣(含蘭嶼、綠島)」，LINE／HA 卡片的解析規則碰到括號就從括號後重新開始，只剩「澎湖縣」，漏掉新竹市、新竹縣、苗栗縣（在地廣播詞與去重簽章也受影響）。現在地區部分允許括號，並先移除括號補充說明再拆地區；實測該則訊息可正確標出新竹市、新竹縣、苗栗縣，在地廣播詞與簽章也正確。（`notify_body.jinja`：`parse_alert_region` 與 5 處燈號解析式）
 - **HA 重新啟動後車庫燈一直亮（104-1 V4.2.0，加上啟動接手）**：「鐵門關閉＋5 分鐘無人車活動後關燈」是記憶體裡的計時，HA 重啟就消失。2026-10-23 11:29 重啟時剛好在倒數，重啟後主燈與樓梯燈一直亮著（104-1C 全員離家關燈只在沒人在家時才動作）。現在 104-1 加上「HA 啟動」觸發：啟動 1 分鐘後若車庫主燈或樓梯燈亮著，就重新進入關燈流程；`is_manual_action` 變數補上沒有 `to_state` 時的保護。
 - **通知內文「一句塞多個重點」改成分行（SOP-15）**：把擠在同一句的多個重點改成「標題行＋名稱：數值列＋※ 備註」，涵蓋緊急模式（05B）、門鎖電量四級與換電池校正（100C1／100C2）、Tesla 充電器（開始、完成、離峰未充、異常、超過 6 小時、插槍未充、測試）、鐵門提醒與自動關門結果與取消（104-3）、車牌辨識關門流程（104-2）、網關回到在家警戒（106）、緊急三擊暫停與恢復（05G）、頂樓風扇三則（22）、疑似入侵取消與未觸發（入侵警報）、失效實體巡檢（00-3）、入侵偵測測試未發送（08-7）、家人主要裝置切換（00-2S，含 `gen_person_main_device.py`）、頂樓感應暫停。地震預警／地震報告與災害卡片本來就由專用卡片處理，LINE 舊式 payload 原本已逐行分好，未更動。
-- **LINE 卡片底部連結區**：「開啟家庭控制」頁尾的密碼改為正確大小寫（KIOSK1105@），帳號與密碼同一行、PIN 與「僅外網需要」同一行；底部連結說明與「來源・時間」之間加分割線、間距與灰色區塊內邊距加大；鐵門自動關門卡不再顯示「已執行自動化…」。（`統一通知AI.yaml`）
+- **LINE 卡片底部連結區**：「開啟家庭控制」頁尾的密碼改為正確大小寫（不公開），帳號與密碼同一行、PIN 與「僅外網需要」同一行；底部連結說明與「來源・時間」之間加分割線、間距與灰色區塊內邊距加大；鐵門自動關門卡不再顯示「已執行自動化…」。（`統一通知AI.yaml`）
 - **自由文字的災害通知（土石流、颱風豪雨、淹水警戒）沒有標出竹南／苗栗／新竹，也是一整段字**：這類訊息沒有「局部地區有…燈號」句型，原本只顯示一大段文字。現在 LINE 卡與 HA 通知都會：①最上方列出「本地影響」（竹南紅、苗栗藍、新竹綠）；②依「警戒種類（豪雨／大豪雨…）＋時段＋地區」分組，地區中的竹南／苗栗／新竹以顏色標示，其餘縮成灰色小字；③「超大豪雨地區：…」等額外行、④安全提醒條列、⑤注意事項各自成框。沒有提到本地時顯示「本則訊息未提到竹南、苗栗、新竹」。只顯示與竹南／苗栗／新竹有關的警戒組（無關地區整組隱藏、不再列「其他地區」），影響時段每組都顯示；土石流類通知標題改為「淹水災害警戒」（本地不易發生土石流）。（`custom_templates/notify_body.jinja`：`hl_spans`、`hl_html`、`free_parse`、`special_body`、`special_md`）
 - **提醒閃燈後機台 LED 停在紅色（`氣氛燈AI` `mood_alert`）**：UniFi 機台 LED／網關夜燈不回報 RGB，`scene.mood_alert_snapshot` 只能還原成「開」不能還原顏色，提醒色（重要＝橘、緊急＝紅）一直留到下一次情境。2026-10-22 21:34 車庫回家通知閃燈後車庫機台停在紅色，但當時是在家模式，重按到家才變綠。現在提醒結束時依 `input_text.ambient_scene_state` 把機台改回目前情境色（呼叫 `script.ambient_scene`）。
 - **更新紀錄被誤判成地震預警卡片（`notify_body.jinja` 的 `special_body`／`special_md`）**：每日 18:00 的「智慧家庭更新紀錄」內文列了「地震預警速報、災害訊息、燈號」等字，專用卡片原本連內文一起判斷，被當成地震預警卡片顯示（還帶著舊的 3 級 20 秒）。現在卡片種類只看標題與來源，以及嚴格的訊息格式（地震報告要以「月/日 時:分…發生規模」開頭、災害要有「…局部地區有…（橙色燈號）」句型），標題或來源含「更新紀錄」一律不套專用卡片。HA 通知與 LINE 卡片同時修正。

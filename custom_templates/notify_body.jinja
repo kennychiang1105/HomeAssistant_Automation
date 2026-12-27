@@ -1,5 +1,5 @@
 {# ──────────────────────────────────────────────────────
-   通知內文排版 (V4.1.6)：LINE Flex 與 HA 通知共用同一份「行模型」，版面一致。
+   通知內文排版 (V4.1.7)：LINE Flex 與 HA 通知共用同一份「行模型」，版面一致。
    - V4.3.16（2026-12-05）：兩欄資訊格（cd_grid）並排前先估字寬（中文 1、英數 0.55），任一格放不進半寬（md 5 字、sm 6 字、xs 7 字）就各自獨佔一行，避免「電源連線異／常」這種斷字；客廳電風扇卡片配合 21B V4.0.3 新訊息：「連線中斷超過 5 分鐘」（狀態改短為「連線中斷」＋持續時間）與「防關閉模式下被關閉」各一張。
    - V4.3.15（2026-11-06）：第三批專屬卡片：二樓門鎖虛掩、鐵門連線不穩、05A 緊急模式（舊版）、伺服器維護預告、通知測試（資訊／一般／重要／緊急）、手動通知（依重要性上色）。
    - V4.3.14（2026-11-06）：版面不換行：充電完成改「用電量（大字＋小單位）／充電用時／車輛／開始／結束」各自一格；自動離家標題改短、細節放膠囊；門鎖款式獨立一行（原廠 / 原廠 → 原廠）；戶外狀況拆成天氣／最高溫／降雨機率／紫外線／空氣品質。
@@ -882,7 +882,7 @@
 {{- {'g': '#16A34A', 'o': '#D97706', 'r': '#DC2626'}.get(c, '#111827') -}}
 {%- endmacro %}
 
-{% macro special_body(title, src, lines0, lv='general', b2='https://family.kteam.tw:8126/local/icons/b2/') -%}
+{% macro special_body(title, src, lines0, lv='general', b2='https://homeassistant.kteam.tw/local/icons/b2/') -%}
 {%- set lines = (lines0 | from_json([])) if lines0 is string else (lines0 | list) -%}
 {%- set joined = lines | map('string') | join('\n') -%}
 {%- set sig = (title | string) ~ ' ' ~ (src | string) ~ ' ' ~ joined -%}

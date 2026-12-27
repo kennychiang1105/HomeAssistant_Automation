@@ -1,5 +1,6 @@
 # ─────────────────────────────────────────────────────────────
-# LINE Bot 套件 (V4.0.0)
+# LINE Bot 套件 (V4.0.1)
+# - V4.0.1（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # 更新重點（V4.0.0）：扁平卡片標題色塊自動配主題圖示（門鈴/鐵門/門鎖/電量/保全/天氣/地震…）；標題含緊急/重要且與鐵門或車庫有關的純文字 LINE，自動附車庫截圖、即時影像與家庭 App 按鈕；Bot 額度「即將切換」與「額度已用盡」管理者通知改為扁平卡片（重要橘／緊急紅）；send_line_to_user 的扁平卡片轉換擴大涵蓋：標題內含等級字樣、完全沒有等級、只有單一泡泡的純文字 LINE，一律轉成扁平卡片（無法判斷等級者視為「一般」藍色）；非純文字（Flex/災防等）原樣送出。
 # ─────────────────────────────────────────────────────────────
 # LINE Bot 套件 (V1.14)
@@ -523,11 +524,11 @@ script:
                 {% elif sig | regex_search('Bot|LINE|額度') %}{% set icon_name = 'chat' %}
                 {% elif lv.key == 'general' %}{% set icon_name = 'info' %}
                 {% else %}{% set icon_name = 'alarm' %}{% endif %}
-                {% set icon_url = 'https://family.kteam.tw:8126/local/icons/' ~ icon_name ~ '.png?v=2' %}
+                {% set icon_url = 'https://homeassistant.kteam.tw/local/icons/' ~ icon_name ~ '.png?v=2' %}
                 {% set hero_extra = {'hero': {'type': 'image', 'url': snap_url, 'size': 'full', 'aspectRatio': '16:9', 'aspectMode': 'cover'}} if snap_url else {} %}
-                {% set cam_btns = ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "開啟攝影機即時影像", "uri": "http://192.168.68.97:8125/local/live.html?t=" ~ live_token ~ "&openExternalBrowser=1"}}, {"type": "text", "text": "僅限連接家裡 Wi-Fi 時可開啟", "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center"}, {"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "在「家庭」App 查看攝影機", "uri": "https://family.kteam.tw:8126/local/home.html?openExternalBrowser=1"}}, {"type": "text", "text": "外出（外網）也可使用", "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center"}] if snap_url else []) %}
+                {% set cam_btns = ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "開啟攝影機即時影像", "uri": "http://192.168.68.97:8125/local/live.html?t=" ~ live_token ~ "&openExternalBrowser=1"}}, {"type": "text", "text": "僅限連接家裡 Wi-Fi 時可開啟", "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center"}, {"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "在「家庭」App 查看攝影機", "uri": "https://homeassistant.kteam.tw/local/home.html?openExternalBrowser=1"}}, {"type": "text", "text": "外出（外網）也可使用", "size": "xxs", "color": "#9CA3AF", "wrap": true, "align": "center"}] if snap_url else []) %}
                 {% set stamp = now().strftime('%m/%d %H:%M') %}
-                {% set sp = special_body(title_c, src_txt, all_lines, lv.key, 'https://family.kteam.tw:8126/local/icons/b2/') | trim %}
+                {% set sp = special_body(title_c, src_txt, all_lines, lv.key, 'https://homeassistant.kteam.tw/local/icons/b2/') | trim %}
                 {% set card = [{
                   "type": "flex",
                   "altText": (meta.mark ~ ' ' ~ meta.name ~ ' ｜ ' ~ title_c ~ ' ' ~ head_line)[:380],
@@ -539,7 +540,7 @@ script:
                         {"type": "text", "text": meta.mark ~ ' ' ~ meta.name, "color": "#FFFFFF", "weight": "bold", "size": "sm", "flex": 0, "margin": "sm"},
                         {"type": "text", "text": (ver if ver else ' '), "color": "#FFFFFF", "size": "xs", "align": "end"}]},
                     "body": {"type": "box", "layout": "vertical", "spacing": "sm", "paddingAll": "14px", "paddingTop": "20px",
-                      "contents": (((sp | from_json([]))[:1] + [{"type": "separator", "margin": "lg", "color": "#E5E7EB"}] + (sp | from_json([]))[1:]) if sp != '' else ([{"type": "text", "text": (title_c if title_c else ' '), "weight": "bold", "size": "md", "wrap": true, "lineSpacing": "4px"}, {"type": "separator", "margin": "lg", "color": "#E5E7EB"}] + (flex_rows(all_lines, 'https://family.kteam.tw:8126/local/icons/b/') | from_json([]))))},
+                      "contents": (((sp | from_json([]))[:1] + [{"type": "separator", "margin": "lg", "color": "#E5E7EB"}] + (sp | from_json([]))[1:]) if sp != '' else ([{"type": "text", "text": (title_c if title_c else ' '), "weight": "bold", "size": "md", "wrap": true, "lineSpacing": "4px"}, {"type": "separator", "margin": "lg", "color": "#E5E7EB"}] + (flex_rows(all_lines, 'https://homeassistant.kteam.tw/local/icons/b/') | from_json([]))))},
                     "footer": {"type": "box", "layout": "vertical", "paddingAll": "8px", "backgroundColor": "#F5F6F8",
                       "contents": ([{"type": "button", "style": "link", "height": "sm", "action": {"type": "uri", "label": "開啟連結", "uri": url}}] if url else []) + cam_btns + [{"type": "text", "text": ((src_txt | regex_replace(' ?[（(] ?V[0-9][0-9.]*[^)）]*[)）]', '') | trim) if src_txt else '智慧家庭') ~ ' ・ ' ~ stamp, "size": "xxs", "color": "#9CA3AF", "wrap": true, "margin": "sm"}]}
                   }, **hero_extra)}] %}
@@ -620,11 +621,11 @@ script:
                               {{ {'to': quota_notify_user, 'messages': [{'type': 'flex', 'altText': '重要｜LINE Bot 即將切換',
                               'contents': {'type': 'bubble', 'size': 'kilo',
                               'header': {'type': 'box', 'layout': 'horizontal', 'alignItems': 'center', 'backgroundColor': '#F2994A', 'paddingAll': '10px',
-                              'contents': [{'type': 'image', 'url': 'https://family.kteam.tw:8126/local/icons/chat.png?v=2', 'size': '22px', 'aspectMode': 'fit', 'flex': 0},
+                              'contents': [{'type': 'image', 'url': 'https://homeassistant.kteam.tw/local/icons/chat.png?v=2', 'size': '22px', 'aspectMode': 'fit', 'flex': 0},
                               {'type': 'text', 'text': '▲ 重要', 'color': '#FFFFFF', 'weight': 'bold', 'size': 'sm', 'flex': 0, 'margin': 'sm'},
                               {'type': 'text', 'text': 'V4.1.6', 'color': '#FFFFFF', 'size': 'xs', 'align': 'end'}]},
                               'body': {'type': 'box', 'layout': 'vertical', 'spacing': 'sm', 'paddingAll': '14px',
-                              'contents': flex_rows(q_lines, 'https://family.kteam.tw:8126/local/icons/b/', 5, true) | from_json([])},
+                              'contents': flex_rows(q_lines, 'https://homeassistant.kteam.tw/local/icons/b/', 5, true) | from_json([])},
                               'footer': {'type': 'box', 'layout': 'vertical', 'paddingAll': '8px', 'backgroundColor': '#F5F6F8',
                               'contents': [{'type': 'text', 'text': 'LINE Bot 輪替 ・ ' ~ now().strftime('%m/%d %H:%M'), 'size': 'xxs', 'color': '#9CA3AF'}]}}}]} | tojson }}
                       - service: input_text.set_value
@@ -648,11 +649,11 @@ script:
                         {{ {'to': quota_notify_user, 'messages': [{'type': 'flex', 'altText': '緊急｜LINE Bot 額度已用盡',
                         'contents': {'type': 'bubble', 'size': 'kilo',
                         'header': {'type': 'box', 'layout': 'horizontal', 'alignItems': 'center', 'backgroundColor': '#EB5757', 'paddingAll': '10px',
-                        'contents': [{'type': 'image', 'url': 'https://family.kteam.tw:8126/local/icons/chat.png?v=2', 'size': '22px', 'aspectMode': 'fit', 'flex': 0},
+                        'contents': [{'type': 'image', 'url': 'https://homeassistant.kteam.tw/local/icons/chat.png?v=2', 'size': '22px', 'aspectMode': 'fit', 'flex': 0},
                         {'type': 'text', 'text': '■ 緊急', 'color': '#FFFFFF', 'weight': 'bold', 'size': 'sm', 'flex': 0, 'margin': 'sm'},
                         {'type': 'text', 'text': 'V4.1.6', 'color': '#FFFFFF', 'size': 'xs', 'align': 'end'}]},
                         'body': {'type': 'box', 'layout': 'vertical', 'spacing': 'sm', 'paddingAll': '14px',
-                        'contents': flex_rows(q_lines, 'https://family.kteam.tw:8126/local/icons/b/', 5, true) | from_json([])},
+                        'contents': flex_rows(q_lines, 'https://homeassistant.kteam.tw/local/icons/b/', 5, true) | from_json([])},
                         'footer': {'type': 'box', 'layout': 'vertical', 'paddingAll': '8px', 'backgroundColor': '#F5F6F8',
                         'contents': [{'type': 'text', 'text': 'LINE Bot 輪替 ・ ' ~ now().strftime('%m/%d %H:%M'), 'size': 'xxs', 'color': '#9CA3AF'}]}}}]} | tojson }}
                   - service: input_boolean.turn_on

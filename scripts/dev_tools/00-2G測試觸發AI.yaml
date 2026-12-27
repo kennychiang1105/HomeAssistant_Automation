@@ -1,5 +1,6 @@
 # ─────────────────────────────────────────────────────────────
-# 00-2G測試觸發AI (V4.0.0)
+# 00-2G測試觸發AI (V4.0.1)
+# - V4.0.1（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # 相容版本：Helpers V4.0-beta1（已確認）
 # 更新紀錄（統一格式）：
 # - V4.0.0：新增 eqtest|<震度>|<秒數>|序號（會帶 test 參數，氣氛燈不受離家影響）：直接執行地震預警腳本（⚠ 會真的廣播「地震預警！」，震度 4 以上還會啟動緊急模式；測試前先告知家人）。
@@ -350,12 +351,12 @@
                 source: 測試卡片
                 version: V4.0.0
                 title: 大門門鈴
-                icon: "https://family.kteam.tw:8126/local/icons/doorbell.png?v=2"
+                icon: "https://homeassistant.kteam.tw/local/icons/doorbell.png?v=2"
                 image: "{{ snap.url if snap is defined and snap is mapping and snap.url is defined else '' }}"
                 link_url: "http://192.168.68.97:8125/local/live.html?t={{ live_token }}&openExternalBrowser=1"
                 link_label: 開啟攝影機即時影像
                 link_note: 僅限連接家裡 Wi-Fi 時可開啟
-                link2_url: "https://family.kteam.tw:8126/local/home.html?openExternalBrowser=1"
+                link2_url: "https://homeassistant.kteam.tw/local/home.html?openExternalBrowser=1"
                 link2_label: 在「家庭」App 查看攝影機
                 link2_note: 外出（外網）也可使用
                 user_id: "{{ states('sensor.line_bot_target_user_id') }}"
@@ -407,12 +408,12 @@
                 source: 測試卡片
                 version: V4.0.0
                 title: 鐵門狀態提醒
-                icon: "https://family.kteam.tw:8126/local/icons/gate.png?v=2"
+                icon: "https://homeassistant.kteam.tw/local/icons/gate.png?v=2"
                 image: "{{ snap.url if snap is defined and snap is mapping and snap.url is defined else '' }}"
                 link_url: "http://192.168.68.97:8125/local/live.html?t={{ live_token }}&openExternalBrowser=1"
                 link_label: 開啟攝影機即時影像
                 link_note: 僅限連接家裡 Wi-Fi 時可開啟
-                link2_url: "https://family.kteam.tw:8126/local/home.html?openExternalBrowser=1"
+                link2_url: "https://homeassistant.kteam.tw/local/home.html?openExternalBrowser=1"
                 link2_label: 在「家庭」App 查看攝影機
                 link2_note: 外出（外網）也可使用
                 user_id: "{{ states('sensor.line_bot_target_user_id') }}"
@@ -480,7 +481,7 @@
                   - '[{"type":"text","text":"【五樓保全系統AI (V4.0.0)】重要 Important ❗"},{"type":"text","text":"測試：五樓偵測到異常。\n請確認五樓狀況。"}]'
                   - '[{"type":"text","text":"【100C1 客廳門鎖電量 V3.0】"},{"type":"text","text":"測試：客廳門鎖電量 18%\n請儘速更換電池。"}]'
                   - '[{"type":"text","text":"測試：天氣告知，明日苗栗有大雨，請注意安全。"}]'
-                  - '[{"type":"text","text":"【AI離家系統 V3.4.1】"},{"type":"text","text":"緊急 Urgent ‼️"},{"type":"text","text":"測試：鐵門未關。\n請確認！"},{"type":"text","text":"更多資訊：https://family.kteam.tw:8126/local/home.html"}]'
+                  - '[{"type":"text","text":"【AI離家系統 V3.4.1】"},{"type":"text","text":"緊急 Urgent ‼️"},{"type":"text","text":"測試：鐵門未關。\n請確認！"},{"type":"text","text":"更多資訊：https://homeassistant.kteam.tw/local/home.html"}]'
                   - '[{"type":"text","text":"【智慧保全通知AI (V4.0.0)】重要 Important ⚠️"},{"type":"text","text":"測試：鐵門已開啟超過 10 分鐘。\n請確認車庫狀況。"}]'
                   - '[{"type":"text","text":"【災防系統通知】緊急 Urgent ‼️"},{"type":"text","text":"測試：地震預警，請就地避難掩護。"}]'
                   - '[{"type":"text","text":"【五樓保全系統AI (V4.0.0)】重要 Important ❗"},{"type":"text","text":"五樓保全回報：疑似人員已離開，防區持續 2 分鐘無動靜。\n警報已自動解除。"}]'

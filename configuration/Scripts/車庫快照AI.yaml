@@ -1,5 +1,6 @@
 # ────────────────────────────────────────────────────────
-# 車庫快照AI (V4.0.0)
+# 車庫快照AI (V4.0.1)
+# - V4.0.1（2026-12-27）：LINE 圖示、截圖與連結改用新的外網網址，流程不變。
 # 相容版本：Helpers V4.0.0（已確認）
 # 更新紀錄（統一格式）：
 # - V4.0.0：新增 script.garage_snapshot。對車庫攝影機（camera.g6_instant_high_resolution_channel）截圖存到
@@ -7,7 +8,7 @@
 #           回傳：response_variable.url
 # ────────────────────────────────────────────────────────
 garage_snapshot:
-  alias: 車庫快照AI (V4.0.0)
+  alias: 車庫快照AI (V4.0.1)
   description: 車庫攝影機截圖並回傳 LINE 可用的圖片網址（camera 欄位可改為其他攝影機，例如五樓）
   mode: parallel
   max: 5
@@ -29,7 +30,7 @@ garage_snapshot:
     - delay: "00:00:00.5"
     - variables:
         snap_result:
-          url: "https://family.kteam.tw:8126/local/snap/{{ fname }}"
+          url: "https://homeassistant.kteam.tw/local/snap/{{ fname }}"
     - stop: "快照完成"
       response_variable: snap_result
 
