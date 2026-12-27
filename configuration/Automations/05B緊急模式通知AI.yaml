@@ -1,4 +1,5 @@
 # [V4.0-beta1] 通知分級：HA 通知改用 script.notify_dispatch（資訊/一般/重要/緊急，含標題與版本號）；廣播（若有）改用 script.announce。
+# - V4.2.4（2026-12-27）：警報音檔網址改用 family.kteam.tw（舊的 NAS 網址停用），流程不變。
 # - V4.2.3（2026-10-25）：緊急模式 LINE 通知改成現代化卡片（原本 4 個泡泡的長文字）：狀態（照明全開／電源關閉）、觸發來源、請確認、還原方式四塊；5 分鐘提醒版標題為「緊急模式仍在啟動」。卡片版型在 custom_templates/notify_body.jinja（title 含「緊急模式啟動／仍在啟動」）。
 # - V4.2.3（2026-10-24）：①每個延遲之後先確認緊急模式沒有被解除（按解除網關警報或緊急模式還原），已解除就停止，不再發 LINE、HA 通知與廣播；②「緊急模式於五分鐘前啟動」的廣播只播一次（原本相隔 1 分鐘播兩次）。
 # - V4.2.2（2026-10-23）：依 SOP-20 新增 HA 重啟接手（ha_start）：重啟 1 分鐘後若緊急模式仍開啟，僅發送一則 HA info 級系統通知（不發 LINE、不重複洗版）。
@@ -6,10 +7,10 @@
 # - V4.0.0：AI 4.0 版號統一（V4.0-beta1）；通知改用 script.notify_dispatch（分級 HA 通知）、廣播改用 script.announce，LINE 發送帶入來源名稱。
 # 相容版本：Helpers V3.9（已確認）
 - id: ai_05b_emergency_mode_notify_v3
-  alias: 05B緊急模式通知AI (V4.2.2)
+  alias: 05B緊急模式通知AI (V4.2.4)
   description: 緊急模式來源辨識與通知（含地震流程去重）。
   variables:
-    automation_version: 'V4.2.2'
+    automation_version: 'V4.2.4'
     start_ts: "{{ now().timestamp() }}"
   triggers:
   - trigger: homeassistant
@@ -46,7 +47,7 @@
             data:
               level: info
               line: false
-              source: "05B緊急模式通知AI (V4.2.2)"
+              source: "05B緊急模式通知AI (V4.2.4)"
               version: "{{ automation_version }}"
               title: 緊急模式持續中（重啟接續）
               message: |-
@@ -100,7 +101,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:
@@ -163,7 +164,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:
@@ -379,7 +380,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:
@@ -442,7 +443,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:
@@ -550,7 +551,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:
@@ -613,7 +614,7 @@
                 - media_player.ding_lou_homepod
             # TVSPEAKERTODO: 未來新廣播設備實體位置 (待更換設備後補上音量與播放指令)
           - data:
-              media_content_id: https://jnas916p.synology.me:8126/local/CWBEEW.mp3
+              media_content_id: https://family.kteam.tw:8126/local/CWBEEW.mp3
               media_content_type: music
             enabled: false
             target:

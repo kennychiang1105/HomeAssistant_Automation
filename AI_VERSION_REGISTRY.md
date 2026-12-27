@@ -17,7 +17,7 @@
 
 ## 依賴版本
 - Helper 套件版本（`packages/helper.yaml`）：`V4.1.0`（V4.1.5 新增 `packages/v41_emergency_pause.yaml`、`v41_day_label.yaml`、`v41_living_fan.yaml`、`v41_garage_away.yaml`、`v41_disaster_notify.yaml`、`v41_summer_auto.yaml`）
-- configuration 主設定檔版本（`configuration.yaml`）：`V4.0.2`
+- configuration 主設定檔版本（`configuration.yaml`）：`V4.0.3`
 - 實體分類總表（`ENTITY_REGISTRY.md`）：`V1.0`
 
 <!-- STATS:BEGIN -->
@@ -53,7 +53,7 @@
 | `configuration/Automations/00-2U日立冷氣雲端斷線自動重啟AI.yaml` | `00-2U日立冷氣雲端斷線自動重啟AI (V4.0.0)` | `ai_00_2u_hitachi_cloud_restart` | `V4.0.0` |
 | `configuration/Automations/00-3失效實體巡檢AI.yaml` | `00-3失效實體巡檢AI (V4.1.0)` | `ai_00_3_stale_entity_audit_v41` | `V4.1.0` |
 | `configuration/Automations/03苗栗天氣告知系統AI.yaml` | `03苗栗天氣告知系統AI (V4.2.2)` | `ai_miaoli_weather_disaster_notify` | `V4.2.2` |
-| `configuration/Automations/05B緊急模式通知AI.yaml` | `05B緊急模式通知AI (V4.2.2)` | `ai_05b_emergency_mode_notify_v3` | `V4.2.2` |
+| `configuration/Automations/05B緊急模式通知AI.yaml` | `05B緊急模式通知AI (V4.2.4)` | `ai_05b_emergency_mode_notify_v3` | `V4.2.4` |
 | `configuration/Automations/05C按鈕自動復位AI.yaml` | `05C按鈕自動復位AI (V3.0)` | `ai_05c_emergency_button_auto_reset_v3` | `V3.0` |
 | `configuration/Automations/05D緊急模式虛擬按鈕AI.yaml` | `05D緊急模式虛擬按鈕AI (V3.0)` | `ai_05d_emergency_virtual_button_bridge_v3` | `V3.0` |
 | `configuration/Automations/05F緊急模式快照到期AI.yaml` | `05F緊急模式快照到期AI (V4.1.0)` | `ai_05f_emergency_snapshot_expire_v41` | `V4.1.0` |
@@ -70,7 +70,7 @@
 | `configuration/Automations/08-5L頂樓情境廣播AI.yaml` | `08-5L頂樓情境廣播AI (V4.3.3)` | `ai_08_5l_topfloor_scene_announce` | `V4.3.3` |
 | `configuration/Automations/08-5M頂樓攝影機模型分析AI.yaml` | `08-5M頂樓攝影機模型分析AI (V4.3.4-beta 1)` | `ai_08_5m_topfloor_cam_ai` | `V4.3.4-beta 1` |
 | `packages/v43_topfloor_cam_ai.yaml` | `頂樓攝影機模型判斷AI (V4.3.12)`（script.topfloor_cam_ai_loop、script.topfloor_cam_ai_exit） | `topfloor_cam_ai_loop` | `V4.3.12` |
-| `configuration/Automations/08-6離家保全系統AI.yaml` | `08-6離家保全系統AI (V4.0.1)` | `ai_away_security_system` | `V4.0.1` |
+| `configuration/Automations/08-6離家保全系統AI.yaml` | `08-6離家保全系統AI (V4.0.2)` | `ai_away_security_system` | `V4.0.2` |
 | `configuration/Automations/08-7A自動晚安情境AI.yaml` | `08-7A自動晚安情境AI (V4.2.3)` | `ai_08_7a_auto_goodnight_scene` | `V4.2.3` |
 | `configuration/Automations/08-7B二樓夜間防下樓AI.yaml` | `08-7B二樓夜間防下樓AI (V4.3.6) / 08-7B二樓夜間防下樓｜記錄晚安情境時間 (V4.3.6)` | `ai_08_7b_anti_down` / `ai_08_7b_anti_down_night_stamp` | `V4.3.6` / `V4.3.6` |
 | `configuration/Automations/08-7E噪音警告AI.yaml` | `08-7E噪音警告AI (V4.3.5) / 08-7E噪音警告｜開關卡住自動關回 (V4.3.5)` | `ai_08_7e_noise_warning` / `ai_08_7e_noise_warning_reset` | `V4.3.5` / `V4.3.5` |
@@ -155,6 +155,7 @@
 
 | 版本 | 日期 | 變更描述 |
 |---|---|---|
+| V4.0.3 | 2026-12-27 | 停用的舊設定註解裡，NAS 舊網址改成目前使用的網域（只有註解，不影響功能）。 |
 | V4.0.2 | 2026-12-26 | `google_assistant` 的車庫與頂樓攝影機改為不開放給 Google Home（改由 Scrypted 接入），避免重複。用 `google_assistant.reload` 套用，不需重啟。 |
 | V4.0.1 | 2026-12-26 | `google_assistant` 改用新的 Google Home 專案與服務帳戶金鑰檔（金鑰檔已加入 `.gitignore`）；裝置清單與狀態回報設定不變。需重啟 HA，並在 Google Home App 重新連結。 |
 | V4.0 | 2026-10-11 | logger 降級事件觸發器「舊 device_id 已拆分」警告；recorder 排除 `ai_version_registry_dynamic`、`ai_version_snapshot_history`（屬性超過 16 KB）。需重啟 HA 生效。 |
@@ -340,6 +341,8 @@
 - `packages/v41_person.yaml`：路由器斷線或忙碌時，手機追蹤實體與所在 AP 沿用最後的值（恢復後再保留 30 秒），避免恢復連線被 `08-5F` 當成剛上樓而誤開頂樓情境。
 - `configuration.yaml` 升級至 `V4.0.1`：Google Home 改用新的專案，裝置清單與設定不變；金鑰檔加入 `.gitignore`。
 - `configuration.yaml` 升級至 `V4.0.2`：攝影機不再由 HA 開放給 Google Home（改由 Scrypted 接入），避免重複。
+- `05B緊急模式通知AI` 升級至 `V4.2.4`、`08-6離家保全系統AI` 升級至 `V4.0.2`：警報音檔網址由 NAS 舊網址改為目前使用的網域，流程不變。
+- `configuration.yaml` 升級至 `V4.0.3`：舊設定註解同步更新，不影響功能。（2026-12-27 重新發布時納入）
 - UI 版本統一為 UI4.5.11：3D 左下角版本字樣、`alert-popup.js`、`smart-home.yaml`、Kiosk（`panel_page.html`、3D 與警報視窗），畫面與功能不變。HA 與 NAS kiosk 同步。
 
 ## 本次調整（V4.5.10 重新發布 - 2026-12-26：主機與網路調整版本、漸進情境略過離線裝置、SOP-29）

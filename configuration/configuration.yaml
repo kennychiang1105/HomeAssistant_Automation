@@ -525,14 +525,14 @@ google_assistant:
 #	purge_interval: 
 #	purge_keep_days: 365
 #homeassistant:
-#  external_url: https://jnas916p.synology.me:8124
+#  external_url: https://family.kteam.tw:8124
 #  internal_url: http://192.168.68.73:8123
 #http:
 #  ssl_certificate: /config/ssl/cert.pem
 #  ssl_key: /config/ssl/privkey.pem
-#  base_url: https://jnas916p.synology.me
+#  base_url: https://family.kteam.tw
 #  cors_allowed_origins:
-#    - https://jnas916p.synology.me
+#    - https://family.kteam.tw
  #   - http://192.168.68.73
 #  ssl_chain: /config/ssl/chain.pem
 fan:

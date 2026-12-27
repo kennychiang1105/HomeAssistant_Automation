@@ -1,7 +1,10 @@
 # ──────────────────────────────────────────────
-# AI Configuration（V4.0.2）
+# AI Configuration（V4.0.3）
 # ──────────────────────────────────────────────
 # 更新紀錄（統一格式）：
+# - V4.0.3（2026-12-27）：
+#   • 停用的舊設定註解裡，NAS 舊網址改成 family.kteam.tw（只有註解，不影響功能）。
+#
 # - V4.0.2（2026-12-26）：
 #   • google_assistant：攝影機不再由 HA 開放給 Google Home（改由 Scrypted 接入），避免重複。
 #
@@ -561,14 +564,14 @@ google_assistant:
 #	purge_interval: 
 #	purge_keep_days: 365
 #homeassistant:
-#  external_url: https://jnas916p.synology.me:8124
+#  external_url: https://family.kteam.tw:8124
 #  internal_url: http://192.168.68.73:8123
 #http:
 #  ssl_certificate: /config/ssl/cert.pem
 #  ssl_key: /config/ssl/privkey.pem
-#  base_url: https://jnas916p.synology.me
+#  base_url: https://family.kteam.tw
 #  cors_allowed_origins:
-#    - https://jnas916p.synology.me
+#    - https://family.kteam.tw
  #   - http://192.168.68.73
 #  ssl_chain: /config/ssl/chain.pem
 fan:
