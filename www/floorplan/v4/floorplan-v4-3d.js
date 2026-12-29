@@ -1,4 +1,6 @@
-/* Floorplan V4.2.8 (UI4.6.0) - real 3D view
+/* Floorplan V4.2.9 (UI4.6.0) - real 3D view
+ * V4.2.9（2026-12-29，AI 4.6）：3D 畫面建立失敗時自動重試：①一般設定 ②釋放不在畫面上的舊卡片後再試 ③省資源設定（關反鋸齒與陰影、降解析度、
+ *   改用省電顯示卡）。都失敗才顯示簡短說明＋「重試」按鈕（詳細錯誤寫在瀏覽器主控台）；失敗的卡片離開再回到畫面也會自己重試。
  * UI4.6.0（2026-12-27）：UI 版本與 AI 版本統一為 4.6.0，畫面與功能不變。
  * UI4.5.11（2026-12-26）：UI 版本與 AI 版本統一為 4.5.11，畫面與功能不變。
  * UI4.5.10（2026-12-25）：UI 版本與 AI 版本統一為 4.5.10，畫面與功能不變。
@@ -65,7 +67,8 @@ const loadThree = () => {
     import(LIB + "three.module.js"),
     import(LIB + "OrbitControls.js"),
     import(LIB + "SVGLoader.js"),
-  ]).then(([THREE, oc, sl]) => ({ THREE, OrbitControls: oc.OrbitControls, SVGLoader: sl.SVGLoader }));
+  ]).then(([THREE, oc, sl]) => ({ THREE, OrbitControls: oc.OrbitControls, SVGLoader: sl.SVGLoader }))
+    .catch((e) => { threePromise = null; throw e; });      // V4.2.9：載入失敗不留著，按重試才會重新下載
   return threePromise;
 };
 // V4.1.1（2026-11-15）真車模提早載入：原本車模要等 3D 卡片建好場景（打開儀表板後約 6～7 秒）才開始下載與解析，
@@ -452,8 +455,12 @@ class FloorplanV43D extends HTMLElement {
         .airinfo .ad { margin-top:8px; padding:8px 10px; border-radius:10px; font:600 12.5px sans-serif; line-height:1.5; background:rgba(120,120,128,.18); }
         .ver { position:absolute; right:10px; bottom:5px; font:600 10.5px sans-serif; letter-spacing:.3px;
                color:rgba(255,255,255,.45); pointer-events:none; z-index:3; }
-        .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-               font:14px sans-serif; color:#aaa; text-align:center; padding:20px; }
+        .msg { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center;
+               font:14px/1.6 sans-serif; color:#aaa; text-align:center; padding:20px; z-index:2; pointer-events:none; }
+        .msg b { font-size:17px; color:#f2f2f7; } .msg span { max-width:440px; color:#c7c7cc; }
+        .wrap.light .msg b { color:#1c1c1e; } .wrap.light .msg span { color:#55555b; }
+        .msg button { border:0; border-radius:14px; padding:12px 30px; margin-top:4px; font:700 15px sans-serif; cursor:pointer;
+                      background:#FFB900; color:#111; pointer-events:auto; box-shadow:0 2px 8px rgba(0,0,0,.25); }
       </style>
       ${tabs}
       <div class="wrap"><canvas></canvas><div class="spots"></div>
@@ -501,7 +508,7 @@ class FloorplanV43D extends HTMLElement {
     // 之後切樓層圖釘就不會再被定位（全部擠在左上角、3D 畫面停住）。所以重接時一定先取消停止並重新量測。
     this._stop = false;
     clearTimeout(this._relT);
-    if (this._released && this._cfgRaw) { this._released = false; this.setConfig(this._cfgRaw); return; }   // V4.2.7：已釋放的卡片回到畫面就重建
+    if ((this._released || this._failed) && this._cfgRaw) { this._released = false; this.setConfig(this._cfgRaw); return; }   // V4.2.7：已釋放的卡片回到畫面就重建；V4.2.9：上次失敗的也重試
     if (this._ready) { this._loop(); this._resize(); this._barDirty = true; this._dirty = true; }
   }
   disconnectedCallback() {
@@ -638,44 +645,77 @@ class FloorplanV43D extends HTMLElement {
   }
 
   async _init() {
-    const say = (t) => { const m = this.shadowRoot.querySelector(".msg"); if (m) m.textContent = t; };
-    try { await this._init2(say); } catch (e) {
+    const id = this._initId = (this._initId || 0) + 1;      // V4.2.9：重新設定／按重試後，前一輪還在等待的建立流程就不再繼續
+    this._failed = false;
+    const say = (t) => { const m = this.shadowRoot.querySelector(".msg"); if (m && id === this._initId) m.textContent = t; };
+    try { await this._init2(say, id); } catch (e) {
       console.error("floorplan-v4-3d", e);
-      say("3D 錯誤：" + (e && (e.stack || e.message) || e).toString().slice(0, 300));
-      const m = this.shadowRoot.querySelector(".msg"); if (m) m.style.display = "flex";     // the loading placeholder is hidden by default
+      if (id !== this._initId) return;
+      this._failed = true;
+      this._showFail(e);
     }
   }
+  // V4.2.9：建立失敗的畫面：簡短說明＋重試按鈕（the loading placeholder is hidden by default）
+  _showFail(e) {
+    const m = this.shadowRoot.querySelector(".msg");
+    if (!m) return;
+    const el = (tag, txt) => { const x = document.createElement(tag); x.textContent = txt; return x; };
+    const btn = el("button", "重試");
+    btn.addEventListener("click", () => { btn.disabled = true; btn.textContent = "重試中…"; setTimeout(() => this.setConfig(this._cfgRaw), 50); });
+    m.replaceChildren(
+      el("b", "3D 畫面無法顯示"),
+      el("span", e?.webgl
+        ? "瀏覽器目前無法使用 3D 繪圖，已自動重試仍失敗。請按「重試」；還是不行的話，請完全結束瀏覽器再重新開啟（只重新整理可能無效）。"
+        : "載入時發生錯誤：" + (e?.message || e || "").toString().slice(0, 160)),
+      btn);
+    m.style.display = "flex";
+  }
 
-  async _init2(say) {
+  async _init2(say, id) {
     say("載入 three.js…");
     const lib = await loadThree();
+    if (id !== this._initId) return;
     say("建立場景…");
     const { THREE, OrbitControls, SVGLoader } = lib;
     this._T = THREE;
     this._SVG = SVGLoader;
     const root = this.shadowRoot;
-    const canvas = root.querySelector("canvas");
-    const mk = () => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    let renderer;
-    try { renderer = mk(); } catch (e) {
+    let canvas = root.querySelector("canvas");
+    const mk = (lite) => new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: true, powerPreference: lite ? "low-power" : "high-performance" });
+    // 失敗過的畫布換一張新的再試，不沿用上面殘留的事件
+    const fresh = () => { const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c; };
+    let renderer, lite = false;
+    try { renderer = mk(false); } catch (e) {
       // V4.2.7：WebGL 名額用完：先釋放已經不在畫面上的舊卡片，再重試一次
       let freed = 0;
       for (const o of [...LIVE_3D]) if (o !== this && !o.isConnected) { o._release(); freed++; }
       console.warn("floorplan-v4-3d: WebGL context failed, released", freed, "detached cards, retrying");
       await new Promise((res) => setTimeout(res, 400));
-      try { renderer = mk(); } catch (e2) {
-        throw new Error("瀏覽器無法再建立 3D 畫面（WebGL 名額用完或顯示卡暫時無法使用），請重新整理頁面。" + (e2?.message ? "（" + e2.message + "）" : ""));
+      if (id !== this._initId) return;
+      fresh();
+      try { renderer = mk(false); } catch (e2) {
+        // V4.2.9：再用省資源設定試最後一次
+        console.warn("floorplan-v4-3d: WebGL retry failed, trying low-resource mode");
+        await new Promise((res) => setTimeout(res, 1200));
+        if (id !== this._initId) return;
+        fresh();
+        lite = true;
+        try { renderer = mk(true); } catch (e3) {
+          const err = new Error("WebGL unavailable: " + (e3?.message || e3));
+          err.webgl = true;
+          throw err;
+        }
       }
     }
     LIVE_3D.add(this);
     canvas.addEventListener("webglcontextlost", (ev) => ev.preventDefault(), { once: true });
-    this._dpr = Math.min(window.devicePixelRatio || 1, 1.5);      // V4.2.1：全棟與單層共用（見 _applyFloor）
+    this._dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);      // V4.2.1：全棟與單層共用（見 _applyFloor）
     renderer.setPixelRatio(this._dpr);
     renderer.localClippingEnabled = true;
     // V4.3.6 質感升級（建築模型風）：ACES 色調、柔和陰影、暖白主光＋天空／地面反光，背景改淡色漸層（見 .wrap 樣式）
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !lite;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this._renderer = renderer;
     const scene = new THREE.Scene();

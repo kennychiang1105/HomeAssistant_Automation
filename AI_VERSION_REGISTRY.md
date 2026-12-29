@@ -88,7 +88,7 @@
 | `configuration/Automations/100C3客廳門鎖電量下降時間紀錄AI.yaml` | `100C3客廳門鎖電量下降時間紀錄AI (V3.0)` | `ai_doorlock_battery_drop_timestamp_recorder` | `V3.0` |
 | `configuration/Automations/100C_GoogleHome情境虛擬按鈕橋接AI.yaml` | `100C GoogleHome情境虛擬按鈕橋接AI (V4.2.2)` | `ai_100c_googlehome_scene_virtual_button_bridge` | `V4.2.2` |
 | `configuration/Automations/104-1車庫鐵門感應燈AI.yaml` | `104-1車庫鐵門感應燈AI (V4.2.0) / 104-1B車庫燈手動關閉冷卻AI (V4.2.0) / 104-1C全員離家關閉車庫燈AI (V4.2.0)` | `ai_104_1_garage_gate_motion_light` / `ai_104_1b_garage_manual_off_cooldown` / `ai_104_1c_garage_all_away_off` | `V4.2.0` / `V4.2.0` / `V4.2.0` |
-| `configuration/Automations/104-2車輛動態辨識系統AI.yaml` | `104-2車輛動態辨識系統AI (V4.4.3)` | `ai_lpr_recognition` | `V4.4.3` |
+| `configuration/Automations/104-2車輛動態辨識系統AI.yaml` | `104-2車輛動態辨識系統AI (V4.4.5)` | `ai_lpr_recognition` | `V4.4.5` |
 | `configuration/Automations/104-3鐵門判斷未關提醒及作動AI.yaml` | `104-3鐵門判斷未關提醒及作動AI (V4.3.6)` / `104-3A鐵門開啟時間記錄AI (V4.2.2)` / `104-3B車庫主燈人為開關記錄AI (V4.3.5)` | `ai_104_3_garage_gate_open_guard_and_autoclose` / `ai_104_3a_gate_open_stamp` / `ai_104_3b_garage_light_manual` | `V4.3.3` / `V4.2.2` / `V4.3.2` |
 | `configuration/Automations/104-4車庫回家通知系統AI.yaml` | `104-4車庫回家通知系統AI (V4.3.1)` | `ai_104_4_garage_arrival_notice` | `V4.3.1` |
 | `configuration/Automations/104-5車輛準備出門偵測AI.yaml` | `104-5車輛準備出門偵測AI (V4.5.2) / 104-5B車輛準備出門旗標復歸AI (V4.3.0-beta 1) / 104-5C車庫車輛樣板學習AI (V4.3.0-beta 1) / 104-5D車輛由後位移到前位提早開門AI (V4.4.4)` | `ai_104_5_garage_depart_watch` / `ai_104_5b_garage_depart_candidate_reset` / `ai_104_5c_garage_learn` / `ai_104_5d_garage_early_open_on_move` | `V4.5.2` / `V4.3.0-beta 1` / `V4.3.0-beta 1` / `V4.4.4` |
@@ -352,6 +352,10 @@
 - UniFi 調整版本 `V1.0.10`、`V1.0.11`：暫停沒有使用的對外連線（遊戲主機改為需要時再開啟）、停用舊式遠端連線服務，其餘入口限定在主要線路。（2026-12-27 重新發布時納入）
 - 「自動化管理」面板總覽的「網關、伺服器與警報」新增 Xbox 遊戲連線開關。（2026-12-27 重新發布時納入）
 - UI 版本統一為 UI4.6.0：3D 左下角版本字樣、`alert-popup.js`、`smart-home.yaml`、Kiosk（`panel_page.html`、3D 與警報視窗），畫面與功能不變。HA 與 NAS kiosk 同步。
+
+### 2026-12-29 補充
+- **車庫自動關門被門外路過的車取消後沒有重試（104-2 V4.4.5、garage_close_confirmed V4.6、garage_gate_close_retry V4.4.6）**：12-29 09:18 Luxgen 出門，09:19 廣播準備關門時門外有車路過（攝影機車輛偵測 09:19:29～09:19:37），關門被取消；104-2 只寫「交給 104-3」，實際要等開門滿 10 分鐘才接手，鐵門開到 09:27。①廣播後的淨空確認已判定車已駛出、室內沒人沒車在動，且車輛偵測已熄滅 8 秒以上，就不再因為門外路過的車取消；有人、車還在畫面上、車位剛變動照舊取消。②自動關門被取消或沒完成而鐵門還開著，馬上啟動重試關門（每 1 分鐘重判，人車安靜且淨空確認通過才關）。用當天時間點與 8 種其他情況做模板重放，結果都符合預期；沒有實際開關鐵門測試。
+- **3D 畫面自動重試與重試按鈕（floorplan-v4-3d.js V4.2.9，UI4.6.0）**：瀏覽器建立 3D 畫面失敗時依序自動重試：一般設定 → 釋放不在畫面上的舊卡片再試 → 省資源設定（關反鋸齒與陰影、降解析度）。都失敗才顯示簡短說明與「重試」按鈕；失敗的卡片離開再回到畫面也會自己重試。HA 與 Kiosk 已同步。
 
 ## 本次調整（V4.5.11 - 2026-12-26：登入失敗自動封鎖、路由器斷線保護、UniFi 動態網址、防火牆與無線優化、UI4.5.11）
 
